@@ -1,100 +1,55 @@
-# HarmoFlow
+# 鸿流 · HarmoFlow
 
-做鸿蒙应用时，最容易混在一起的是同名的几个版本。你在模拟器上测完了一个包，又改了一句商店介绍。等审核意见回来，手头已经有了下一版。**当时测的是哪个包，交的是哪份资料，这条意见又该改在哪一版？**
+**在 Windows 上开发和测试鸿蒙原生应用，按版本准备上架资料。**
 
-HarmoFlow 是一个在 Windows 11 上运行的 HarmonyOS 原生应用工作台。它把项目、版本码、构建记录和发布资料放在一起。已有签名 `.app` 的开发者可以直接从验签和资料准备开始，保留原来的工程和开发工具。
+[下载 Windows 11 版](https://github.com/wjt-dev/HarmoFlow/releases/latest/download/HarmoFlow-Windows-11.zip) · [快速开始](#快速开始) · [环境配置](docs/windows.md)
 
-从零开发时，你可以先写下需求，确认设计和验收步骤，再用本机工具生成、构建和运行原生应用。**到了发布环节，本地版止于资料准备和复核。** 它不连接 AppGallery Connect（AGC），不会替你签名、上传或提审。下面的审核意见来自仓库里的合成样例。
+## 为什么用鸿流
 
-[下载 Windows 11 运行包](https://github.com/wjt-dev/HarmoFlow/releases/latest/download/HarmoFlow-Windows-11.zip) · [直接启动](#启动演练) · [使用自己的应用](#使用自己的应用) · [安装和排错](docs/windows.md) · [复验方法](docs/verification.md)
+应用更新几轮后，DevEco 里的构建记录、文件夹里的截图和商店文案很容易对不上。鸿流按**包名和版本码**整理这些记录。收到审核意见，打开对应版本就能查到测试结果、待补资料和修改历史。
 
-## 一条意见，改哪一版
+- **已有签名包**　直接导入 `.app`，验签后就能改文案、补资料，跳过代码生成和重新编译。
+- **从零开发**　用自然语言描述需求，确认设计后生成 ArkTS 工程，由 DevEco 构建并在模拟器上运行。
 
-以虚构的「纸间清单」为例。它有两个版本，只有 `1.2.0`（版本码 `42`）收到了这条模拟意见。先看右边的包名、版本和待补数，再点左边的 **修改一句话介绍**。
+![鸿流发布资料页，左侧编辑商店文案，右侧列出当前版本的待补项和历史记录](docs/images/02-materials.png)
 
-![审核记录中选中了版本码 42，合成意见指出一句话介绍过于笼统，本机仍缺 14 项](docs/images/01-review.png)
+## 核心功能
 
-工作台会跳到这句话，光标也落在对应的输入框。想找别的字段，点右边的缺项就行。还没拿到的主体、备案或分级信息可以先空着。
+- **原生工程**　通过 Codex CLI 生成单页离线 ArkUI 应用。构建前先核对每一步操作和预期的界面变化。
+- **构建与验收**　用 Hvigor 构建 Release，查看 CodeLinter 检查过的文件，按验收步骤回看模拟器截图。
+- **签名包**　核对包名、版本、证书和发布 Profile。用 SHA-256 核对两份文件是否为同一个包。
+- **发布资料**　点待补项直接定位字段，保存前逐项比较改动。草稿按 Windows 用户加密，可从历史记录恢复。
 
-![发布资料页直接聚焦一句话介绍，右侧显示已填 3 项、待补 14 项](docs/images/02-materials.png)
+## 快速开始
 
-这里改了两处。把「好用的日常小帮手」换成一句具体的用途，再给审核员补上操作步骤。原来的一句话介绍已经有值，所以待补数只从 **14 降到 13**。点 **预览修改**，可以逐项看旧值和新值。
-
-![合成演练的差异预览，同时显示文案替换、新增操作说明和剩余的 13 项](docs/images/03-preview.png)
-
-点 **保存到本机**，回到 **审核记录 → 复核本机修改**。现在有了第 2 份资料。再打开这一版，还可以看到改前和改后的文案、剩余缺项和「尚未提审」。
-
-![暗色工作台中的本机复核结果，第 2 份资料仍缺 13 项，没有提审](docs/images/04-local-check.png)
-
-## 启动演练
-
-需要 Windows 11、Python 3.11 或更高版本，以及近期的 Chrome 或 Edge。仓库内有构建好的前端。先解压，在包含 `build.py` 的目录打开 PowerShell。演练无需安装 Node.js、DevEco Studio 或模型工具，也无需登录。
-
-```powershell
-python -I -B -X utf8 build.py
-python -I -B -X utf8 HarmoFlow.pyz start --profile demo
-```
-
-看到 `"running": true` 后，打开 [本机工作台](http://127.0.0.1:17890/)。如果下载的包中已有 `HarmoFlow.pyz`，可以跳过第一条命令。
-
-在初始记录上试试这两行，能得到上图的差异。
-
-| 填写位置 | 演练用文案 |
-| --- | --- |
-| 一句话介绍 | 列好当天的待办，完成一件勾掉一件，随时查看还剩几件。 |
-| 给审核员的操作说明 | 新建一项待办，勾选后查看剩余数量，再点一次撤销。 |
-
-关闭浏览器后服务仍会运行。用同一个目录里的程序查看状态和停止服务。
-
-```powershell
-python -I -B -X utf8 HarmoFlow.pyz status --profile demo
-python -I -B -X utf8 HarmoFlow.pyz stop --profile demo
-```
-
-同一目录、同一配置名会找回上次的进度。要重做演练，把启停命令中的 `demo` 都换成 `demo-second`，原来的记录会保留。
-
-## 使用自己的应用
-
-日常工作区和演练分开存放。用下面的命令启动空白工作区，打开 [日常工作台](http://127.0.0.1:17891/)。
+准备好 **Windows 11、Python 3.11+ 和 Chrome 或 Edge**。解压运行包，在 `HarmoFlow` 文件夹打开 PowerShell。
 
 ```powershell
 python -I -B -X utf8 HarmoFlow.pyz start --profile local --port 17891
 ```
 
-| 你手上有什么 | 从哪里开始 | 可以做到哪一步 |
-| --- | --- | --- |
-| 一份已签名的 `.app` | 发布已有应用 | 本机核对包名、版本、签名和发布 Profile。确认后按版本保存资料，无需生成代码或重新构建。 |
-| 一个想法 | 新建应用 | 先保存需求和版本。可选启用 Codex CLI，确认设计后生成单页离线 ArkUI 工程，交给 DevEco 构建、静态检查和模拟器验收。 |
-| 一版待补的商店文案 | 发布资料 | 点缺项、预览差异、加密保存。可以比较旧记录、恢复为新记录或导出本机备份。 |
+打开 [工作台](http://127.0.0.1:17891/)，选择 **新建应用** 或 **发布已有应用**。从源码运行时，先执行 `python -I -B -X utf8 build.py`。验签和原生开发所需的工具见 [Windows 配置指南](docs/windows.md)。
 
-使用自己的签名包需要匹配的 DevEco 工具和 Python 的 `cryptography`。当前仅接收不超过 128 MB、单个 entry HAP、无额外权限的普通 Release 应用。开发路径另需 Git、Node.js、固定版本的 DevEco CLI、对应 SDK 和模拟器镜像。详见 [Windows 配置和限制](docs/windows.md)。
+### 启动演练
+
+想先试试资料整改，在同一目录启动示例工作区。
 
 ```powershell
-python -I -B -X utf8 HarmoFlow.pyz stop --profile local --port 17891
+python -I -B -X utf8 HarmoFlow.pyz start --profile demo
 ```
 
-## 哪些结果能作为依据
+打开 [演练工作台](http://127.0.0.1:17890/)，从审核意见跳到对应字段，改完后预览差异，再回到原版本复核。点击图片可查看大图。
 
-- **本机资料**　暂存用于继续编辑。确认预览才新增一份记录。地区和分类是本地参考子集，实名、权属、问卷结果和公开联系方式需要自行核实。
-- **本机验签**　只能说明这个包通过了相应的检查。开发者授权、实际功能和真机表现仍需单独核对。
-- **本机运行**　源文件、制品摘要、静态检查覆盖和模拟器界面结果要能对上。编译成功本身不能证明功能通过。
-- **官方状态**　提审成功、审核通过和正式上架是三个不同的结果。请按应用、包和版本核对官方回执。本地记录没有确认上架的权限。
+| 定位审核意见 | 预览资料差异 | 复核修改结果 |
+| --- | --- | --- |
+| ![从模拟意见跳到一句话介绍](docs/images/01-review.png) | ![对比商店文案和审核操作说明](docs/images/03-preview.png) | ![查看同一版本修改前后的资料](docs/images/04-local-check.png) |
 
-发布资料和暂存使用 Windows 当前用户的 DPAPI 保护。项目名、需求、应用包和运行目录中的源文件需要像其他开发资料一样妥善保存。请勿将本机数据目录、密钥、联系人或真实审核原文放进仓库。
+图中的审核意见来自[演练样例](workbench/example.json)。公开版尚未接入 AppGallery Connect（AGC），正式签名、上传和提审沿用你的发布流程。
 
-## 验证与后续工作
+停止服务时，把对应启动命令中的 `start` 换成 `stop`。
 
-四张图来自本地工作台的实际浏览器操作。可以按 [复验步骤](docs/verification.md) 检查版本隔离、资料持久化和演练限制。样例没有打包一份真实应用，也没有调用模型或进入真实审核。本次导出未重新执行原生构建、设备验收或真实签名包导入。其他模型协议仅有早期离线模拟结果，本地版只提供可选的 Codex CLI 入口。
+## 贡献与许可
 
-接下来优先解决两个问题。
+[贡献指南](CONTRIBUTING.md) · [复验步骤](docs/verification.md) · [第三方代码与改动](workbench/THIRD_PARTY.md) · [依赖清单](workbench/DEPENDENCIES.md)
 
-1. 让开发者带入自己已有的构建和验收证据，能核实哪个包、哪些操作时才复用。
-2. 先把官方只读回执和本机版本准确对应，再考虑逐次授权的提交和整改。遇到结果不明的请求先对账，避免重复提审。
-
-## 参与和许可
-
-修复问题时，最有用的是一个可复现的小例子和你期望看到的结果。请先看 [贡献指南](CONTRIBUTING.md)，用合成资料复现。
-
-前端改编了 [Appkin](https://github.com/relithlab/appkin) 的项目工作区和进度组件，以及 [HMHarness](https://github.com/swsgbl/hmharness) 的事件重连逻辑。详见 [来源、许可和改动说明](workbench/THIRD_PARTY.md)、[锁定依赖](workbench/DEPENDENCIES.md) 和 [随包许可全文](workbench/ui/dist/licenses.txt)。
-
-HarmoFlow 自有代码采用 [Apache License 2.0](LICENSE)。第三方代码仍适用各自的许可。HarmoFlow 是独立项目，与华为官方产品没有隶属关系。
+鸿流采用 [Apache-2.0](LICENSE)。工作区和进度组件改编自 [Appkin](https://github.com/relithlab/appkin)，事件重连逻辑改编自 [HMHarness](https://github.com/swsgbl/hmharness)。[第三方许可与署名](workbench/ui/dist/licenses.txt)
