@@ -1,0 +1,2 @@
+# Optional. Only needed to verify an existing signed .app on Windows.
+cryptography==50.0.1

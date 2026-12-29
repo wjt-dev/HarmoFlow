@@ -1,0 +1,63 @@
+{
+  "updated": "本机参考",
+  "sources": {},
+  "unavailable": {},
+  "regions": {
+    "CN": "中国大陆",
+    "HK": "中国香港",
+    "MO": "中国澳门",
+    "TW": "中国台湾",
+    "SG": "新加坡",
+    "MY": "马来西亚",
+    "JP": "日本",
+    "KR": "韩国",
+    "AU": "澳大利亚",
+    "NZ": "新西兰",
+    "DE": "德国",
+    "FR": "法国",
+    "GB": "英国",
+    "CA": "加拿大",
+    "BR": "巴西"
+  },
+  "groups": {
+    "productivity": {
+      "label": "效率",
+      "tags": {
+        "list": "日程清单",
+        "memo": "笔记",
+        "timer": "专注计时"
+      }
+    },
+    "tools": {
+      "label": "工具",
+      "tags": {
+        "calc": "计算器",
+        "units": "单位换算",
+        "measure": "测量"
+      }
+    },
+    "daily": {
+      "label": "生活",
+      "tags": {
+        "recipe": "食谱",
+        "home": "家居",
+        "pets": "宠物记录"
+      }
+    },
+    "education": {
+      "label": "学习",
+      "tags": {
+        "word": "单词学习",
+        "practice": "练习",
+        "reading": "阅读"
+      }
+    },
+    "sport": {
+      "label": "运动",
+      "tags": {
+        "run": "跑步",
+        "habit": "运动记录"
+      }
+    }
+  }
+}

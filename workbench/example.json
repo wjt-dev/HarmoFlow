@@ -1,0 +1,25 @@
+{
+  "origin": "SIMULATED",
+  "name": "纸间清单",
+  "bundle": "org.example.paperlist",
+  "request": "用勾选和撤销记录当天待办，离线查看还剩哪些事。",
+  "versions": [
+    {
+      "code": 41,
+      "name": "1.1.0",
+      "materials": {
+        "shortDescription": "随手记下今天要做的事。"
+      }
+    },
+    {
+      "code": 42,
+      "name": "1.2.0",
+      "materials": {
+        "shortDescription": "好用的日常小帮手。",
+        "description": "出门前列好待办，办完一件勾掉一件。点错了可以撤销，清单上方显示剩余项数。",
+        "privacyFacts": "演练设定为离线使用，清单内容仅在本机处理。"
+      },
+      "note": "一句话介绍过于笼统，请写清用户能用它做什么。"
+    }
+  ]
+}
