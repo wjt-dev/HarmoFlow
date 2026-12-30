@@ -38,7 +38,8 @@ def asset(name):
     return (ROOT / 'workbench' / name).read_bytes()
 
 class Problem(Exception):
-    def __init__(self, message, code=409):
+    def __init__(self, message, code=409, *, field=None):
+        self.field = field
         self.code = code
         super().__init__(message)
 

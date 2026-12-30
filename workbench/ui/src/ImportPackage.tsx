@@ -51,13 +51,15 @@ export function ImportPackage({close,act,busy,overview,review}:{close:()=>void;a
       <Receipt x={result.package}/>
       {result.existing?<Alert kind="good"><strong>{result.existing.name} · 已有相同签名包</strong><p>{result.existing.proof?"已匹配本版源码、HAP 和独立验收。":"未找到完整的独立验收。"}
         {result.existing.linked?"保留已关联的华为记录。":""}打开原资料，不会新增版本或覆盖草稿。</p></Alert>:<>
-        <label>工作台显示名称<input id="import-name" value={name} maxLength={30} onChange={e=>label(e.target.value)} placeholder="只用于在本机区分应用"/></label>
+        <label>工作台显示名称<input id="import-name" value={name} maxLength={30} onChange={e=>{label(e.target.value);setError("")}} placeholder="只用于在本机区分应用"/></label>
         <Alert kind="warn">将把这个签名包保存在当前 Windows 用户目录。还需独立验收、静态检查、开发者授权和官方草稿核对，当前不能提审。</Alert></>}
       <small>仅在你有权处理该应用时继续。本机验签不代表华为已确认开发者身份或同意上架。</small>
-      <div className="actions end"><button type="button" disabled={busy} className="secondary" onClick={()=>{setResult(null);setError("")}}>重新选择</button>
+      {!result.existing&&!name.trim()&&<small id="import-name-hint">请填写应用在工作台里显示的名称。</small>}
+      {error&&<div role="alert"><Alert kind="danger">{error}</Alert></div>}
+      <div className="actions end"><button type="button" disabled={busy} className="secondary" onClick={()=>{setResult(null);setError("");requestAnimationFrame(()=>input.current?.focus())}}>重新选择</button>
         <button type="button" id="open-import" className="primary" disabled={busy||!name.trim()} onClick={()=>act("import",{
           localOnly:true,name,preview:result.preview,signed:result.package.signed
-        },"store")}><Check size={15}/>{result.existing?"打开原版发布资料":"仅导入本机并填写资料"}</button></div>
+        },"store",e=>setError(e.message))}><Check size={15}/>{result.existing?"打开原版发布资料":"仅导入本机并填写资料"}</button></div>
     </>}
   </Modal>
 }

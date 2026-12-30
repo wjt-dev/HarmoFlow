@@ -3,7 +3,7 @@ import json
 import re
 import time
 from urllib.parse import urlsplit
-from .core import check, seal, unseal, text, hashed, encode
+from .core import check, seal, unseal, text, hashed
 from . import vault
 
 FIELDS = {
@@ -14,6 +14,7 @@ FIELDS = {
     'publisher': ('发布主体', 120),
     'support': ('公开客服邮箱、电话或网址', 250),
     'regions': ('发布地区', 650),
+    'overseasNotice': ('境外分发核对备忘', 650),
     'category': ('应用分类', 120),
     'tag': ('主标签', 100),
     'ageRating': ('官方分级问卷结果', 3000),
@@ -23,11 +24,13 @@ FIELDS = {
     'privacyPolicy': ('已托管的隐私政策网址', 500),
     'privacyLabels': ('隐私标签', 1000),
     'rights': ('权属材料说明', 500),
-    'reviewerName': ('审核联系人姓名', 80),
-    'reviewerPhone': ('审核联系人手机', 30),
-    'reviewerEmail': ('审核联系人邮箱', 160),
+    'reviewerPhone': ('应用负责人手机号码', 30),
+    'reviewerEmail': ('应用负责人邮箱', 160),
+    'reviewerName': ('应用负责人姓名', 80),
 }
-PRIVATE = {'reviewerName','reviewerEmail','reviewerPhone'}
+# Excluded from project summaries, correction evidence and replayable responses.
+CONTACTS = ('reviewerPhone','reviewerEmail','reviewerName')
+PRIVATE = frozenset(CONTACTS)
 REUSABLE = {'publisher','support','regions','shortDescription','description','reviewerGuide','privacyFacts',
             'privacyPolicy','reviewerName','reviewerEmail','reviewerPhone'}
 def rows():
@@ -57,6 +60,8 @@ def validate(data):
             errors[key]='邮箱格式不正确'
         if key=='regions' and (any(x not in vault.OPTIONS['regions'] for x in v.split(',')) or len(set(v.split(',')))!=len(v.split(','))):
             errors[key]='请从支持的地区列表中选择，不能重复。'
+        if key=='overseasNotice' and (v!=data.get('regions') or v=='CN'):
+            errors[key]='分发范围已变化，请重新核对境外分发说明。'
         if key=='category' and v not in vault.OPTIONS['groups']:
             errors[key]='请从本机分类中选择，最终分类以实际平台为准。'
         if key=='tag' and v not in vault.OPTIONS['groups'].get(data.get('category'),{}).get('tags',{}):
@@ -81,7 +86,7 @@ def validate(data):
             errors[key]='应用介绍与一句话介绍需有区别'
         if re.search(r'-----BEGIN [A-Z ]*PRIVATE KEY|(?:api[_-]?key|password|access_token)\s*[=:]\s*\S+',v,re.I):
             errors[key]='检测到疑似凭据，请移除'
-    missing=[k for k in FIELDS if (k in errors or not data.get(k)) and (k!='rights' or 'CN' in data.get('regions','').split(','))
+    missing=[k for k in FIELDS if k!='overseasNotice' and (k in errors or not data.get(k)) and (k!='rights' or 'CN' in data.get('regions','').split(','))
              and (k!='aiTypes' or data.get('aiDeclaration')=='1')]
     return errors,missing
 
@@ -113,6 +118,10 @@ def _evaluate(old,updates):
             data[k]=value
         else:
             data.pop(k,None)
+    # A local reading note belongs to one exact draft scope. It is never
+    # inherited or used as a declaration, authorization or official evidence.
+    if 'regions' in updates and data.get('regions')!=old.get('regions') and 'overseasNotice' not in updates:
+        data.pop('overseasNotice',None)
     errors,missing=validate(data)
     return data,dict(errors=errors,missing=missing)
 
@@ -138,6 +147,19 @@ def view(db,rev):
                 proofDigest=hashed(data) if not missing and not errors else None,
                 history=[dict(row) for row in db.execute('select serial,origin,created from drafts where revision=? order by serial desc limit 12',(rev,))])
 
+def contacts(db,body):
+    """The current editor only. A cleared temporary value overrides the saved one."""
+    check(isinstance(body,dict) and set(body)=={'id','serial','buffer'} and
+          all(type(body[k]) is int and body[k]>=0 for k in ('serial','buffer')),'联系方式读取请求无效',400)
+    rev=text(body['id'],'应用版本',5,50,r'[a-f0-9]{20}-[0-9]{1,10}')
+    vault.target(db,rev)
+    data,n,_,_=read_latest(db,rev)
+    updates,base,token,_=vault.get_buffer(db,rev)
+    check(n==body['serial'] and token==body['buffer'] and (not token or base==n),
+          '这份资料已更新，请重新打开本版发布资料。')
+    values={k:updates.get(k,data.get(k,'')) for k in CONTACTS}
+    return dict(id=rev,serial=n,buffer=token,values=vault.clean(values,FIELDS))
+
 def changes(db,rev,body,save=False):
     old,n,_,_=read_latest(db,rev)
     check(body.get('serial')==n,'其他窗口已更新资料，请刷新后核对')
@@ -146,18 +168,19 @@ def changes(db,rev,body,save=False):
     data,summary=_evaluate(old,updates)
     errors,missing=summary['errors'],summary['missing']
     delta=[dict(key=k,old=old.get(k,''),new=data.get(k,'')) if k not in PRIVATE
-           else dict(key=k,old='已保护' if k in old else '',new='将加密更新' if k in data else '将清除')
+           else dict(key=k,old='已填写' if k in old else '',new='将更新' if k in data else '将清除')
            for k in FIELDS if data.get(k)!=old.get(k)]
+    binding=dict(serial=n,dataDigest=hashed(data))
     if save:
         check(not errors and delta,'请先修正格式，或核对是否有实际更改')
-        # Browser presents a random single-use preview token. Its hash binds the exact encrypted input.
+        # Use the digest of the complete normalized document, never a second copy of the contact.
         preview=body.get('preview')
         item=db.execute('select * from previews where nonce=? and revision=? and kind=?',(preview,rev,'draft')).fetchone()
-        check(item and item['expires']>=time.time() and unseal(item['payload'])=={'serial':n,'data':data},
+        check(item and item['expires']>=time.time() and unseal(item['payload']) in (binding,{'serial':n,'data':data}),
               '预览已失效或输入已变，请重新预览')
         db.execute('delete from previews where nonce=?',(preview,))
         put(db,rev,data,'RESTORED' if restored else 'USER',n+1)
         db.execute('delete from buffers where revision=?',(rev,))
         vault.checkpoint(db,rev,n+1)
     return dict(errors=errors,missing=missing,delta=delta,
-                snapshot={k:v for k,v in data.items() if k not in PRIVATE} if restored else None),dict(serial=n,data=data)
+                snapshot={k:v for k,v in data.items() if k not in PRIVATE} if restored else None),binding

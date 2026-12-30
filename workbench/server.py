@@ -115,9 +115,11 @@ class Handler(BaseHTTPRequestHandler):
         self.head(status,mime,len(b),extra)
         self.wfile.write(b)
 
-    def refuse(self,code,message):
+    def refuse(self,code,message,field=None):
         self.close_connection=True
-        self.send({'error':{'code':str(code),'message':message}},code)
+        detail={'code':str(code),'message':message}
+        if field:detail['field']=field
+        self.send({'error':detail},code)
 
     def guarded(self,write):
         self.connection.settimeout(20)
@@ -153,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
             check(self.headers.get('Sec-Fetch-Site','same-origin') in ('same-origin','none') and
                   self.headers.get('Origin','http://'+authority)=='http://'+authority,'来源不匹配',403)
             if write:
-                check(not self.server.offline or path in ('/api/materials/check','/api/buffer','/api/reconcile',
+                check(not self.server.offline or path in ('/api/materials/check','/api/materials/contacts','/api/buffer','/api/reconcile',
                       '/api/actions/diff','/api/actions/save','/api/actions/recheck'),
                       '当前为离线复核，仅能核对意见和本机资料。',403)
                 binary=path=='/api/import/inspect'
@@ -177,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError,ConnectionAbortedError,TimeoutError):
             self.close_connection=True
         except Problem as exc:
-            self.refuse(exc.code,str(exc))
+            self.refuse(exc.code,str(exc),exc.field)
         except (KeyError,ValueError,TypeError,IndexError):
             self.refuse(400,'输入格式或证据不完整，操作已停止')
         except Exception as exc:
@@ -189,10 +191,10 @@ class Handler(BaseHTTPRequestHandler):
         self.guarded(True)
 
     def post(self,path,body):
-        if path=='/api/materials/check':
+        if path in ('/api/materials/check','/api/materials/contacts'):
             with connection(self.server.dbfile) as db:
                 db.execute('pragma query_only=on')
-                state=materials.check_edit(db,body)
+                state=materials.contacts(db,body) if path.endswith('/contacts') else materials.check_edit(db,body)
             return self.send(state)
         if path=='/api/buffer':
             check(isinstance(body,dict),'暂存格式错误',400)

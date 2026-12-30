@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 *.pyz
 node_modules/
+workbench/ui/dist/bundle.json
 runs/
 evidence/
 .venv/

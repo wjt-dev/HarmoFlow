@@ -26,7 +26,7 @@ export function CorrectionPanel(ctx:Context){
         <div><small>已保存</small><span>{d.new}</span></div></div>)}</div>}
       {c.stale&&<Alert kind="warn">上次复核已失效。请保存当前修改并重新核对。</Alert>}
       <div className="actions">
-        {!c.snapshot&&c.changed&&<button type="button" className="primary" id="prepare-correction" disabled={busy}
+        {!c.snapshot&&!c.pending&&c.changed&&<button type="button" className="primary" id="prepare-correction" disabled={busy}
           onClick={()=>act("recheck",{event:c.event,binding:c.binding,serial:c.serial})}>复核本机修改</button>}
         {fields.map(k=><button className="secondary" type="button" key={k} id={"correct-"+k} disabled={busy} onClick={()=>locate(k)}>
           {c.changed?"查看":"修改"}{label(k)}<ArrowRight size={14}/></button>)}

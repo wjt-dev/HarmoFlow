@@ -1,9 +1,43 @@
+import {Multi,Picker} from "./Picker"
+import {Distribution,allRegions} from "./Distribution"
+import {ElementField,ElementHost} from "./ElementField"
 import { useEffect, useState } from "react"
-import { ExternalLink, LockKeyhole, Sparkles, X } from "lucide-react"
+import {h,type Component} from "vue"
+import {ElInput} from "element-plus/es/components/input/index.mjs"
+import {api} from "./api"
+import { ExternalLink, Sparkles } from "lucide-react"
 import type { Field, Project } from "../shared/contracts"
 import { RatingInput, ratingText } from "./RatingInput"
 
 export type Values=Record<string,string>
+export const contactKeys=["reviewerPhone","reviewerEmail","reviewerName"]
+type ContactRead={id:string;serial:number;buffer:number;values:Values}
+// A display snapshot never enters the dirty patch, project cache, URL or browser storage.
+export function useContactFields(id:string,serial:number,cursor:{current:number},read:boolean){
+  const [generation,bump]=useState(0)
+  const [result,set]=useState<{scope:string;values?:Values;error?:string;conflict?:boolean}>()
+  const scope=id+"/"+serial+"/"+generation
+  const reload=()=>bump(n=>n+1)
+  useEffect(()=>{
+    if(!read){set(undefined);return}
+    const request=new AbortController(),buffer=cursor.current
+    api<ContactRead>("/api/materials/contacts",{id,serial,buffer},"POST",request.signal).then(data=>{
+      if(request.signal.aborted)return
+      if(buffer!==cursor.current){reload();return}
+      if(data.id!==id||data.serial!==serial||data.buffer!==buffer||
+         !contactKeys.every(k=>typeof data.values?.[k]==="string"))throw Error()
+      set({scope,values:Object.fromEntries(contactKeys.map(k=>[k,data.values[k]]))})
+    }).catch(e=>{
+      if(request.signal.aborted)return
+      if(buffer!==cursor.current){reload();return}
+      const conflict=e?.status===409
+      set({scope,conflict,error:conflict?"资料已更新。请保留当前编辑，再从审核记录重新打开发布资料。":"未能读取本版联系方式。请核对版本后重试。"})
+    })
+    return ()=>request.abort()
+  },[id,serial,scope,read,cursor])
+  const view=read&&result?.scope===scope?result:undefined
+  return {values:view?.values,conflict:view?.conflict,unavailable:read&&!view?.values,error:view?.error,reload}
+}
 export type Choices={updated:string;sources:{country:string;category:string;age:string};
   groups:Record<string,{label:string;tags:Values}>;regions:Values;unavailable:Values}
 type Edit=(patch:Values,clear?:boolean)=>void
@@ -12,6 +46,8 @@ const ai:Values={"0":"不涉及 AI 生成或合成服务","1":"涉及 AI 生成�
 const types:Values={"1":"文本","2":"图片","3":"音频","4":"视频","5":"虚拟场景","-1":"其他"}
 export function human(key:string,value:string,opts?:Choices){
   if(!value)return ""
+  if(key==="overseasNotice")return "已核对本版所选地区的境外分发说明"
+  if(key==="regions"&&opts&&allRegions(value,opts.regions))return "全部 "+Object.keys(opts.regions).length+" 个国家或地区（当前本机目录）"
   if(key==="regions")return value.split(",").map(s=>opts?.regions[s]||s).join("、")
   if(key==="category")return opts?.groups[value]?.label||value
   if(key==="tag")return Object.values(opts?.groups||{}).map(g=>g.tags[value]).find(Boolean)||value
@@ -54,23 +90,6 @@ export function Recommendation({p,choices,change,values,disabled}:{p:Project;cho
     <small>这里只列出部分常用地区和分类，方便整理草稿。建议来自本机文字匹配。正式分发范围和标签请在华为控制台核实。</small>
   </>
 }
-function Multi({id,label,value,options,change}:{id:string;label:string;value:string;options:Values;change:(v:string)=>void}){
-  const [filter,search]=useState("")
-  const chosen=value?value.split(","):[]
-  const all=Object.entries(options).filter(([code,name])=>!chosen.includes(code)&& (name+code).toLowerCase().includes(filter.trim().toLowerCase()))
-  const ordered=all.sort((a,b)=>a[1].localeCompare(b[1],"zh-CN"))
-  return <>
-    <div className="multi">
-      {Object.keys(options).length>30&&<input aria-label="筛选地区" value={filter} onChange={e=>search(e.target.value)} placeholder="搜索中文名或地区码"/>}
-      <select aria-label={label} aria-describedby={id+"-help"} aria-required="true" id={id} value="" onChange={e=>{if(e.target.value){change([...chosen,e.target.value].join(","));search("")}}}>
-        <option value="">{all.length?"请选择，可多选":"无匹配项"}</option>
-        {ordered.map(([k,v])=><option key={k} value={k}>{v} · {k}</option>)}
-      </select>
-    </div>
-    {chosen.length>0&&<div className="chips">{chosen.map((k,i)=><button type="button" key={k+"-"+i} onClick={()=>change(chosen.filter(x=>x!==k).join(","))} title="移除此项">{options[k]||k}<X size={12}/></button>)}</div>}
-  </>
-}
-
 const guidance:Values={
   shortDescription:"用一句话告诉商店里的用户，这个版本能帮他们做什么。可从已确认的应用需求里提炼。",
   description:"按真实功能写使用场景和主要操作，帮助用户判断是否适用。请展开说明，和一句话介绍区分开。",
@@ -108,7 +127,7 @@ const hints:Values={
   shortDescription:"一句话说明这个版本的用途",description:"主要用途、特色和操作方式",
   reviewerGuide:"从打开应用到看到结果",privacyFacts:"实际读取、存储与传输的内容",
   privacyPolicy:"https://",privacyLabels:"数据种类、用途和共享情况",
-  rights:"本应用的证明材料及授权范围",reviewerName:"真实审核联系人",reviewerPhone:"可接听的联系电话",reviewerEmail:"可收信的邮箱"
+  rights:"本应用的证明材料及授权范围",reviewerName:"请输入姓名",reviewerPhone:"请输入手机号码",reviewerEmail:"请输入邮箱"
 }
 const accessibleLabels:Values={publisher:"发布主体",support:"公开客服邮箱、电话或网址",regions:"发布地区",category:"应用分类",tag:"主标签",filing:"适用备案类型",aiDeclaration:"AI 生成内容声明",ageRating:"官方分级问卷结果"}
 const mistakes:Values={support:"请输入可公开的邮箱、电话或以 https:// 开头的客服网址。",privacyPolicy:"请填完整的 HTTPS 网址，包括域名。不能包含空格、账号或密码。",
@@ -118,10 +137,10 @@ export function correction(key:string,message?:string){
   return mistakes[key]||message
 }
 export function needed(key:string,values:Values){
-  return key==="rights"?(values.regions||"").split(",").includes("CN"):key==="aiTypes"?values.aiDeclaration==="1":true
+  return key==="overseasNotice"?false:key==="rights"?(values.regions||"").split(",").includes("CN"):key==="aiTypes"?values.aiDeclaration==="1":true
 }
-export function FieldEditor({p,f,values,stored,changed,change,choices,error,missing,waiting,temporary,removed}:{
-  p:Project;f:Field;values:Values;stored:boolean;change:Edit;choices?:Choices;error?:string;missing:boolean;changed:boolean;waiting:boolean;temporary:boolean;removed:boolean
+export function FieldEditor({p,f,values,stored,changed,change,choices,error,missing,waiting,temporary,removed,disabled}:{
+  p:Project;f:Field;values:Values;stored:boolean;change:Edit;choices?:Choices;error?:string;missing:boolean;changed:boolean;waiting:boolean;temporary:boolean;removed:boolean;disabled:boolean
 }){
   const [touched,touch]=useState(false)
   const key=f.key,id="f-"+key,value=values[key]||"",group=choices?.groups[values.category]
@@ -130,13 +149,13 @@ export function FieldEditor({p,f,values,stored,changed,change,choices,error,miss
   useEffect(()=>{
     if(!error){reveal(false);return}
     if(errorVisible||composing)return
-    if(touched||document.activeElement?.id!==id){reveal(true);return}
+    if(document.activeElement?.id!==id){reveal(true);return}
     const t=window.setTimeout(()=>reveal(true),340)
     return ()=>clearTimeout(t)
-  },[error,errorVisible,composing,touched,id,value])
+  },[error,errorVisible,composing,id,value])
   if(key==="aiTypes"&&values.aiDeclaration!=="1")return null
   const labels:Values={...accessibleLabels,filing:"备案所用的应用类型",support:"公开客服联系方式",privacyPolicy:"正式隐私政策网址",rights:"应用权属证明说明",reviewerGuide:"给审核员的操作说明",privacyFacts:"应用如何处理数据",ageRating:"年龄分级问卷结果",aiDeclaration:"AI 生成与合成内容声明"}
-  const label=labels[key]||f.label
+  const label=key==="regions"?"AppGallery 华为应用市场":labels[key]||f.label
   const single:Record<string,Values>={category:Object.fromEntries(Object.entries(choices?.groups||{}).map(([code,g])=>[code,g.label])),tag:group?.tags||{},filing,aiDeclaration:ai}
   const box=single[key]
   const update=(v:string)=>change({[key]:v})
@@ -146,20 +165,18 @@ export function FieldEditor({p,f,values,stored,changed,change,choices,error,miss
   const wrong=!waiting&&errorVisible&&error
   const confirmEmpty=touched&&!waiting&&missing&&!error&&req&&!removed&&!value.trim()
   const description=id+"-help"
-  const state=wrong?"请修正":removed?"将移除":waiting&&changed?"检查中":missing&&req?"待填写":changed?temporary?"已暂存":"未保存":stored?"已加密":value?"本机已填":req?"待填写":"按需填写"
+  const state=wrong?"请修正":removed?"将清除":waiting&&changed?"检查中":missing&&req?"待填写":changed?temporary?"已暂存":"未保存":stored?"已保存":value?"本机已填":req?"待填写":"按需填写"
   const name=accessibleLabels[key]||f.label
   const attr={"aria-label":name,"aria-describedby":description+(wrong||confirmEmpty?" "+id+"-error":""),"aria-invalid":!!wrong,"aria-required":req}
-  const hint=stored?"已加密，留空沿用，输入可替换":hints[key]||""
+  const hint=hints[key]||""
   return <div className={(wide?"span-both ":"")+"field"+(wrong?" has-error":"")} id={"item-"+key}
-    onCompositionStart={()=>compose(true)} onCompositionEnd={()=>compose(false)} onBlur={e=>{if(e.target.id===id)touch(true)}}>
-    <label htmlFor={id}><span className="label-main">{label}{f.private&&<LockKeyhole size={12}/>}</span>
-      <span className="required-tag">{req?"必填":"按条件"}</span>
-      <small className={"field-status"+(wrong?" bad":"")}>{state}</small>
-    </label>
+    onCompositionStart={()=>compose(true)} onCompositionEnd={()=>compose(false)} onBlur={e=>{if(e.target.id===id&&!document.getElementById(id+"-panel")?.contains(e.relatedTarget))touch(true)}}>
+    <ElementField label={label} control={key==="regions"?"region-option":id} required={req}
+      state={f.private||state==="待填写"&&!confirmEmpty?"":state} bad={!!wrong}>
     {key==="ageRating"?<RatingInput project={p} value={value} id={id} help={description} onChange={update}/>:
-     !choices&&["regions","category","tag"].includes(key)?<select id={id} disabled {...attr}><option>等待目录加载</option></select>:
-      box?<select {...attr} id={id} value={value} disabled={key==="tag"&&!group} onChange={e=>{
-        const v=e.target.value
+     !choices&&["regions","category","tag"].includes(key)?<Picker id={id} disabled {...attr}><option>等待目录加载</option></Picker>:
+      key==="regions"?<Distribution value={value} options={choices!.regions} notice={values.overseasNotice} disabled={disabled} change={change}/>:
+      box?<Picker {...attr} id={id} value={value} disabled={disabled||key==="tag"&&!group} onPick={v=>{
         if(key==="category")change({category:v,tag:""})
         else if(key==="aiDeclaration"&&v!=="1")change({aiDeclaration:v,aiTypes:""})
         else update(v)
@@ -167,22 +184,29 @@ export function FieldEditor({p,f,values,stored,changed,change,choices,error,miss
         <option value="">{key==="tag"&&!group?"请先选择应用分类":"请选择，未确认可先留空"}</option>
         {value&&!box[value]&&<option value={value}>原值待核对 · {value}</option>}
         {Object.entries(box).map(([k,v])=><option key={k} value={k}>{v}{key==="category"||key==="tag"?" · "+k:""}</option>)}
-      </select>:key==="regions"||key==="aiTypes"?<Multi id={id} label={name} value={value} options={key==="regions"?(choices?.regions||{}):types} change={update}/>:
+      </Picker>:key==="aiTypes"?<Multi id={id} label={name} value={value} options={types} change={update} disabled={disabled}/>:
+      f.private?<ElementHost name="hf-contact" draw={()=>h(ElInput as Component,{
+        id,type:"text",modelValue:value,disabled,maxlength:f.limit,placeholder:hint,autocomplete:"off",
+        inputmode:key==="reviewerPhone"?"tel":key==="reviewerEmail"?"email":"text",
+        spellcheck:false,autocapitalize:"off",...attr,"onUpdate:modelValue":update
+      })}/>:
       multiline?<textarea id={id} {...attr} rows={key==="description"?4:2} maxLength={f.limit} value={value} placeholder={hint} onChange={e=>update(e.target.value)}/>:
-      <input id={id} type={f.private?"password":"text"} {...attr} value={value} maxLength={f.limit} placeholder={hint} autoComplete={f.private?"new-password":"off"} onChange={e=>update(e.target.value)}/>}
+      <input id={id} type="text" {...attr} value={value} maxLength={f.limit} placeholder={hint} autoComplete="off" onChange={e=>update(e.target.value)}/>}
+    {/* On blur the next target may already be under a pressed pointer. Show
+        the empty state in the existing label, without inserting another row. */}
     {wrong?<small className="field-error" role="status" id={id+"-error"}>{correction(key,error)}</small>:
-      confirmEmpty?<small className="empty-hint" id={id+"-error"}>这项还没填，可先保存其他资料。</small>:null}
-    <div className="field-foot">
+      confirmEmpty?<span className="sr-only" id={id+"-error"}>这项还没填，可先保存其他资料。</span>:null}
+    {f.private?<span className="sr-only" id={description}>{guidance[key]}</span>:<div className="field-foot">
       <details className="field-more">
-        <summary id={description} aria-label={label+"填写说明"}>{shortHelp[key]}</summary>
+        <summary id={description} aria-label={label+"填写说明"}>{key==="regions"&&value.split(",").includes("CN")?"包含中国大陆，请在「隐私与权属」核对权属材料。":shortHelp[key]}</summary>
         <small className="field-help" id={"detail-"+key}>{guidance[key]}
       {key==="privacyPolicy"&&<> <a href="https://developer.huawei.com/consumer/cn/doc/App/agc-help-privacy-policy-app-0000002282162168/" target="_blank" rel="noreferrer">配置隐私政策 <ExternalLink size={12}/></a></>}
       {key==="filing"&&<> <a href="https://developer.huawei.com/consumer/cn/doc/app/agc-help-publish-api-data-appinfo-0000002236041454" target="_blank" rel="noreferrer">华为字段说明 <ExternalLink size={12}/></a></>}
         </small>
       </details>
       {!f.private&&!box&&!["ageRating","regions","aiTypes"].includes(key)&&<span className="word-count"> {value.length}/{f.limit}</span>}
-    </div>
-    {stored&&!removed&&<button className="text small" type="button" onClick={()=>change({[key]:""},true)}>移除已加密的{f.label}</button>}
-    {removed&&<small>预览并保存后移除。撤销暂存可恢复上次保存的资料。</small>}
+    </div>}
+    {removed&&<small>保存后会清除这一项。撤销暂存可找回上次保存的内容。</small>}
+    </ElementField>
   </div>
 }

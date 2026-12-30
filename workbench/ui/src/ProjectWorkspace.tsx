@@ -1,6 +1,8 @@
 // Derived from Appkin (Apache-2.0). Modified for HarmoFlow on 2026-12-29.
 // Pinned sources and changes are listed in workbench/THIRD_PARTY.md.
-import { useCallback, useEffect, useRef, useState } from "react";
+import {Picker} from "./Picker"
+import {Create} from "./Creation"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Activity, AlertTriangle, FileInput, ArrowLeft, ArrowRight, Blocks, BookOpen, Check, ChevronDown, CircleHelp, Cpu, FileStack, Laptop, Layers, LoaderCircle, Menu, Plus, Radio, Settings2, Sparkles, X } from "lucide-react";
 import type { Act, Context, Group, Overview, Project, Tab } from "../shared/contracts";
 import { api, ApiError, projectUrl } from "./api";
@@ -9,7 +11,7 @@ import { active, Alert, Copy, Modal, ProjectIcon, StatusBar, tabs, DialogError }
 import { Home, Build, Design } from "./Workflow";
 import { ImportPackage, Imported } from "./ImportPackage";
 import { Materials, Review } from "./Release";
-import { Profile, ConnectionPicker } from "./Providers";
+import { Profile } from "./Providers";
 import { Appearance, DisplayInfo } from "./Preferences";
 import { GuideButton, stopGuide } from "./Guide";
 
@@ -40,38 +42,6 @@ function historyReplace(id:string,tab:Tab){
   history.replaceState(null,'','/?project='+encodeURIComponent(id)+'&view='+tab)
   try{localStorage.setItem(stored,JSON.stringify({id,tab}))}catch{}
 }
-function Create({previous,note,overview,close,act,busy}:{previous?:Project;note:string;overview:Overview;close:()=>void;act:Act;busy:boolean}){
-  const [name,setName]=useState(previous?.spec.name||"")
-  const [request,setRequest]=useState((previous?.spec.request||"")+(note?"\n改进要求 "+note:""))
-  const [bundle,setBundle]=useState(previous?.spec.bundle||"")
-  const [code,setCode]=useState(String(previous?previous.spec.versionCode+1:1000001))
-  const [versionName,setNameV]=useState(previous?.spec.versionName||"1.0.0")
-  const [model,setModel]=useState(overview.model)
-  const [connection,change]=useState(overview.provider?.id||"codex")
-  const provider=overview.providers.find(t=>t.id===connection)
-  async function send(plan:boolean){
-    const data={name,request,bundle,versionName,code:Number(code),provider:connection,pin:provider?.digest,model:provider?.model||model,plan}
-    const result=await act(previous?"revision":"create",data,"design")
-    if(result)close()
-  }
-  const badCode=!/^\d+$/.test(code)||Number(code)<=(previous?.spec.versionCode||0)||Number(code)>=2147483648
-  const issue=!name.trim()?"请填写应用名称":request.trim().length<6?"请用至少 6 个字说明使用场景和操作":!/^\d+\.\d+\.\d+$/.test(versionName)?"版本名称需为三个数字段，例如 1.0.0":badCode?"内部版本码需为比上版大的正整数":connection!=="codex"&&!provider?"此连接已失效，请重新选择":!model.trim()?"请填入模型标识":""
-  const ready=!busy&&!issue
-  return <Modal title={previous?"新建版本":"创建鸿蒙应用"} close={close} tutorial={previous?"revision":"create"}>
-    <div className="two-input"><label>应用名称<input id="app-name" disabled={!!previous} value={name} placeholder="输入应用名" maxLength={30} onChange={e=>setName(e.target.value)}/></label>
-    <ConnectionPicker overview={overview} choice={connection} change={change} model={model} onModel={setModel} busy={busy}/></div>
-    <label>应用需求<textarea id="idea" aria-label="应用需求" rows={6} value={request} onChange={e=>setRequest(e.target.value)} maxLength={4000} placeholder="给谁使用？输入什么？哪些操作会改变页面？怎样判断已经完成？"/></label>
-    <small>当前支持单页、离线、无额外权限的原生 ArkUI 应用。请勿输入发布资料或凭据。</small>
-    <div className="two-input"><label>版本名称<input id="version-name" value={versionName} onChange={e=>setNameV(e.target.value)} maxLength={28}/></label>
-    <label>内部版本码<input id="version-code" value={code} inputMode="numeric" onChange={e=>setCode(e.target.value)} maxLength={10}/></label></div>
-    <label>包名<input id="bundle-name" disabled={!!previous} value={bundle} onChange={e=>setBundle(e.target.value)} maxLength={90} spellCheck={false} placeholder="留空时按应用名生成，创建后保持不变"/></label>
-    {previous&&<Alert>沿用本项目的文案和可复用资料。旧包、验收及审核记录保持独立，新版本需要重新核验。</Alert>}
-    <Alert>保存只记录本版需求。要调用 Codex，请先填可用的模型名，保存后再单独确认。</Alert>
-    {issue&&<small role="status">{issue}</small>}
-    <div className="actions end"><button type="button" className="text" disabled={busy} onClick={close}>取消</button><button type="button" className="primary" id="save-idea" disabled={!ready} onClick={()=>send(false)}>保存需求</button></div>
-  </Modal>
-}
-
 export default function ProjectWorkspace(){
   const initial=useRef(selection())
   const destination=useRef<{id:string;tab:Tab}|null>(null)
@@ -163,7 +133,7 @@ export default function ProjectWorkspace(){
     stopGuide()
     projectId.current=id;destination.current={id,tab:next}
     setLoading(true);setError("");setMenu(false)
-    try{await refresh()}catch(e){
+    try{return await refresh()}catch(e){
       if(projectId.current!==id)return
       setProject(null);setTab(next);setError((e as Error).message);setLoading(false)
     }
@@ -211,7 +181,26 @@ export default function ProjectWorkspace(){
     setTab(next);historyReplace(projectId.current,next);setMenu(false);setError("");window.scrollTo({top:0})
   })}
   const switchTo=(id:string)=>{if(!project||id!==projectId.current)gate(()=>void openProject(id,overview?.offlineReview?"review":project?.id.split("-")[0]===id.split("-")[0]?tab:"home"))}
-  const act:Act=async(verb,data={},go)=>{
+  const returnToVersion=useRef("")
+  const pickVersion=(id:string)=>{
+    returnToVersion.current=id
+    switchTo(id)
+  }
+  useLayoutEffect(()=>{
+    if(loading||returnToVersion.current!==project?.id)return
+    // The React page removes inert before Vue commits the enabled combobox.
+    // Only restore if the user hasn't moved elsewhere during that hand-off.
+    const id=returnToVersion.current
+    const frame=requestAnimationFrame(()=>{
+      if(returnToVersion.current!==id||projectId.current!==id)return
+      returnToVersion.current=""
+      const input=document.getElementById("version-picker")
+      if(input&&!input.closest("[inert]")&&!input.matches(":disabled")&&document.activeElement===document.body)
+        input.focus({preventScroll:true})
+    })
+    return ()=>cancelAnimationFrame(frame)
+  },[loading,project?.id])
+  const act:Act=async(verb,data={},go,onError)=>{
     if(lock.current||loading||!overview)return
     if(!["model","create","import"].includes(verb)&&(!project||project.id!==projectId.current)){setError("版本切换尚未完成，请重新选择。");return}
     lock.current=true;setPosting(true);setError("")
@@ -220,7 +209,8 @@ export default function ProjectWorkspace(){
       if(outstanding.current){
         const receipt=await reconcile(outstanding.current)
         await refresh()
-        setError(receipt?"已找回上次操作的回执。请先查看最新状态。":"上次未入队的请求已撤销，本次未发起新操作。")
+        const message=receipt?"已找回上次操作的回执。请先查看最新状态。":"上次未入队的请求已撤销，本次未发起新操作。"
+        if(onError)onError({message});else setError(message)
         return
       }
       const key=crypto.randomUUID()
@@ -238,7 +228,10 @@ export default function ProjectWorkspace(){
       }
       mark("")
       if(projectId.current!==id)return
-      if(verb==="import"){edited.current=false;setPopup("");await openProject(result.id!,"store");notify("已打开对应版本 · 未上传或提交")}
+      if(verb==="import"){edited.current=false;setPopup("");const opened=await openProject(result.id!,"store")
+        if(opened?.id===result.id)notify("已打开对应版本 · 未上传或提交")
+        else if(projectId.current===result.id)setError("签名包已在本机登记。打开版本失败，请从应用列表重新打开，无需再次导入。")
+      }
       else if(verb==="create"||verb==="revision"){edited.current=false;setPopup("");await openProject(result.id!,go||"design");if(!result.job)notify("本版需求已保存，尚未调用模型")}
       else{
         if(go){edited.current=false;setTab(go);historyReplace(id,go)}
@@ -246,14 +239,18 @@ export default function ProjectWorkspace(){
       }
       if(verb==="reviewfile")notify(result.reused?"已载入过这条意见，保留原记录":"离线意见已核对，官方状态未改变")
       if(verb==="recheck")notify("已保存本机复核结果，未发起提审")
-      if(result.saved)notify("已加密保存到本机")
+      if(result.saved)notify("已保存到本机")
       if(result.briefSaved)notify("已保存需求，没有启动模型")
       if(result.stopped)notify("已收到停止请求，请查看任务状态")
       if(result.model)notify("已保存新版本默认连接 · 未发起模型请求")
       if(result.job)notify("任务已入队，进度将自动更新")
       if(verb==="confirm")notify("本版设计已冻结")
       return result
-    }catch(e){setError((e as Error).message);await refresh().catch(()=>undefined)}
+    }catch(e){
+      if(onError)onError(e as Error)
+      else setError((e as Error).message)
+      await refresh().catch(()=>undefined)
+    }
     finally{lock.current=false;setPosting(false)}
   }
   const p=project
@@ -303,7 +300,7 @@ export default function ProjectWorkspace(){
         <header className="page-head">
           <div className="title-group"><ProjectIcon group={group} size={48}/><div><div className="row"><h1>{p.spec.name}</h1>{!overview.offlineReview&&<StatusBar p={p}/>}</div>
             <Copy value={p.spec.bundle}/></div></div>
-          <div className="head-buttons">{!p.latest&&<span className="pill amber">历史版本</span>}<label className="version"><Layers size={16}/><select aria-label="切换版本" id="version-picker" value={p.id} disabled={posting||loading} onChange={e=>switchTo(e.target.value)}>{group.revisions.map(v=><option key={v.id} value={v.id}>{v.name} · {v.code}{v.bound?" · 已绑定":""}</option>)}</select><ChevronDown size={14}/></label>
+          <div className="head-buttons">{!p.latest&&<span className="pill amber">历史版本</span>}<div className="version"><Layers size={16}/><Picker aria-label="切换版本" id="version-picker" value={p.id} disabled={posting||loading} onPick={pickVersion}>{group.revisions.map(v=><option key={v.id} value={v.id}>{v.name} · {v.code}{v.bound?" · 已绑定":""}</option>)}</Picker></div>
             {overview.offlineReview?<span className="pill amber replay-mode">合成演练 · 未提审</span>:p.incoming?<button type="button" className="secondary" disabled={busy} onClick={()=>gate(()=>setPopup("import"))}>导入其他版本</button>:p.latest?<button type="button" id="new-revision" className="secondary" disabled={busy} onClick={()=>revise()}><Plus size={16}/>新建版本</button>:<button type="button" className="secondary" onClick={()=>switchTo(group.revisions[0].id)}>查看最新版<ArrowRight size={15}/></button>}</div>
         </header>
         <nav className="tabs" aria-label="项目功能">{(Object.keys(tabs) as Tab[]).filter(t=>overview.offlineReview?["review","store"].includes(t):!p.incoming||!["design","build"].includes(t)).map(t=><button type="button" key={t} id={"tab-"+t} aria-current={tab===t?"page":undefined} className={tab===t?"selected":""} onClick={()=>navigate(t)}>{tabs[t]}{active(p.jobs[0])&&(p.jobs[0].type==="design"?"design":p.jobs[0].type==="build"?"build":"review")===t&&<span className="dot"/>}</button>)}</nav>
@@ -329,7 +326,7 @@ export default function ProjectWorkspace(){
     {popup==="help"&&<Modal title="使用 HarmoFlow" close={close}>
       <h3>从想法到原生应用</h3><p>右上角「使用教程」说明当前页的关键操作。查看帮助不会启动任务。按 Esc 可回到原页。</p><p>新建应用，描述目标和交互。确认设计后进入构建与验收，启动生成、编译、静态检查和隔离模拟器测试。项目支持单页离线 ArkUI，开发工具需要安装在本机。</p>
       <h3>准备已有应用的发布资料</h3><p>从左侧选择已签名的 .app。相同签名包会打开原版资料。首次导入只建立本机记录，缺少独立验收和平台授权时不能提审。</p>
-      <h3>显示与恢复</h3><p>右上角可切换亮暗，选择 80% 至 120% 的界面大小。浏览器会记住偏好。发布资料看到“已加密暂存”即可切页。预览保存后，可在“历史与恢复”中比较或导出同一 Windows 账户使用的加密备份。</p>
+      <h3>显示与恢复</h3><p>右上角可切换亮暗，选择 80% 至 120% 的界面大小。浏览器会记住偏好。发布资料看到“已暂存”即可切页。联系方式在本版表单中直接显示。在“历史与恢复”中可比较记录，或导出由当前 Windows 账户保护的备份。</p>
       <DisplayInfo/>
       <h3>保留每次结果</h3><p>在版本菜单切换历史版本。已封存的原生画面来自对应模拟器。运行中的任务会持续记录进度，服务中断后请先核对任务日志。</p>
       <h3>发布边界</h3><p>本地版不操作华为账号。正式发布还需在平台核对开发者身份、包与版本、资质和审核状态。演练记录没有官方效力。</p>

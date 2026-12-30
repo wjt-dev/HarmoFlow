@@ -93,40 +93,7 @@ html[data-theme="dark"] .notice strong,html[data-theme="dark"] .notice p{color:i
 button.text:focus-visible,a:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
 /* The popup is a themed browser top layer. Native option text, typeahead and keys remain intact. */
-@supports (appearance:base-select) and selector(::picker(select)){
-  select,.scale-picker select,.version select,select::picker(select){appearance:base-select}
-  select{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-  select::picker-icon{color:var(--sub);font-size:11px;transition:rotate var(--quick) var(--ease)}
-  select:open::picker-icon{rotate:0deg}
-  .scale-picker select::picker-icon,.version select::picker-icon{display:none}
-  .scale-picker:has(select:open),.version:has(select:open){border-color:var(--accent);box-shadow:0 0 0 3px var(--wash)}
-  .scale-picker select,.version select{justify-content:center}
-  .scale-picker select{padding-inline:27px 21px}
-  .scale-picker svg:last-child,.version svg:last-child{transition:transform var(--quick) var(--ease)}
-  .scale-picker:has(select:open) svg:last-child,.version:has(select:open) svg:last-child{transform:none}
-  select::picker(select){
-    position:fixed;position-area:bottom span-right;position-try-fallbacks:flip-inline;position-try-order:normal;
-    align-self:start;justify-self:start;inset:auto;min-block-size:0;
-    background:var(--panel);color:var(--ink);border:1px solid var(--line);
-    border-radius:12px;padding:5px;margin-block:5px;box-shadow:0 10px 32px #08162b24,0 2px 6px #071a3012;
-    font:inherit;font-size:14px;font-weight:400;line-height:1.6;
-    min-inline-size:min(anchor-size(width),calc(100vw - 24px));max-inline-size:calc(100vw - 24px);
-    max-block-size:min(345px,48dvh,var(--menu-available,44dvh));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
-    scrollbar-color:var(--line) transparent;opacity:0;transform:translateY(-3px);
-    transition:opacity var(--quick) var(--ease),transform var(--quick) var(--ease),display var(--quick) allow-discrete,overlay var(--quick) allow-discrete
-  }
-  html[data-theme="dark"] select::picker(select){background:#292b31;box-shadow:0 14px 32px #0007}
-  #ui-size::picker(select){min-inline-size:108px;position-area:bottom span-left;justify-self:end}
-  select:open::picker(select){opacity:1;transform:none}
-  @starting-style{select:open::picker(select){opacity:0;transform:translateY(-3px)}}
-  select option{display:flex;align-items:center;justify-content:space-between;gap:14px;border-radius:7px;background:transparent;
-    padding:8px 12px;min-height:35px;font-size:14px;color:var(--ink);white-space:normal;overflow-wrap:anywhere;scroll-margin:6px;cursor:pointer}
-  select option::checkmark{content:"✓";order:1;color:var(--accent);font-weight:600;margin-left:auto}
-  select option:hover,select option:focus-visible{background:var(--ghost);color:var(--ink)}
-  select option:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-  select option:checked{background:var(--wash);color:var(--highlight);font-weight:600}
-  select option:disabled{color:var(--sub);cursor:default}
-}
+
 @keyframes hf-pane{from{opacity:.65}to{opacity:1}}
 @keyframes hf-dialog{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes hf-target{from{box-shadow:0 0 0 4px var(--wash)}to{box-shadow:0 0 0 2px transparent}}

@@ -1,3 +1,4 @@
+import {Picker} from "./Picker"
 import { useEffect, useState } from "react"
 import { Moon, Sun, SlidersHorizontal, ChevronDown } from "lucide-react"
 
@@ -25,8 +26,8 @@ export function Appearance(){
   },[])
   const label=dark?"切换到亮色":"切换到暗色"
   return <div className="appearance">
-    <label title="界面大小 · 100% 为默认值" className="scale-picker"><SlidersHorizontal size={14}/><select id="ui-size" aria-label="界面大小" value={size} onChange={e=>resize(e.target.value)}>
-      {sizes.map(n=><option key={n} value={n}>{n}%</option>)}</select><ChevronDown size={13}/></label>
+    <div title="界面大小 · 100% 为默认值" className="scale-picker"><SlidersHorizontal size={14}/><Picker id="ui-size" aria-label="界面大小" value={size} onPick={resize}>
+      {sizes.map(n=><option key={n} value={n}>{n}%</option>)}</Picker></div>
     <button type="button" id="theme-toggle" title={label} aria-label={label} aria-pressed={dark} onClick={()=>set(v=>!v)}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>
   </div>
 }
@@ -43,7 +44,7 @@ export function DisplayInfo(){
       const controls=right&&right.right<=innerWidth+1&&right.left>innerWidth/2&&right.top+scrollY<90
       const visible=root.scrollWidth<=root.clientWidth+1
       const select=document.getElementById("ui-size")
-      const custom=select&&CSS.supports("appearance","base-select")&&getComputedStyle(select).appearance==="base-select"
+      const custom=select?.closest(".el-select")
       const pane=document.querySelector(".content")
       const motion=pane&&getComputedStyle(pane).animationName!=="none"?Math.round(parseFloat(getComputedStyle(pane).animationDuration)*1000):0
       show([root.dataset.theme==="dark"?"暗色":"亮色",size+"%","可用宽度 "+panel+" px",

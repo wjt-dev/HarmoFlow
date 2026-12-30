@@ -1,14 +1,15 @@
+import {RepairDemo} from "./RepairDemo"
 import {CorrectionPanel} from "./Correction"
 import { GuideButton } from "./Guide"
 import {useEffect,useLayoutEffect,useState,useRef} from "react"
 import {Download} from "lucide-react"
-import { FieldEditor, Recommendation, human, correction, needed, type Choices, type Values } from "./PublishingFields"
+import { FieldEditor, Recommendation, human, correction, needed, contactKeys, useContactFields, type Choices, type Values } from "./PublishingFields"
 import { AlertCircle, ArrowRight, BadgeCheck, Check, ChevronRight, CircleDashed, ClipboardCheck, Cloud, CloudOff, FileCheck2, FileDiff, FileText, History, LockKeyhole, PackageCheck, Radio, RefreshCw, Save, Shield, ShieldAlert, ShieldCheck, UserRound } from "lucide-react"
 import { api,projectUrl } from "./api"
 import type { CheckSummary, Context, Diff, Field, Official, Project } from "../shared/contracts"
 import { active, Alert, Copy, Live, Modal, Pill, remoteLabel, stamp } from "./common"
 
-const origins:Record<string,string>={SAMPLE:'合成演练资料',ARCHIVE:'来自本版已存文案',PREVIOUS_VERSION:'从同应用上版沿用，请核实',USER:'本机已加密保存',RESTORED:'已恢复为新记录'}
+const origins:Record<string,string>={SAMPLE:'合成演练资料',ARCHIVE:'来自本版已存文案',PREVIOUS_VERSION:'从同应用上版沿用，请核实',USER:'本机已保存',RESTORED:'已恢复为新记录'}
 
 function Gate({p,summary}:Context){
   return <article className="sheet block gate">
@@ -47,6 +48,8 @@ export function Materials(c:Context){
   const latest=useRef(updates),synced=useRef(updates)
   const changed=Object.keys(updates).length>0||hidden.length>0||cleared.length>0
   const stale=conflict||serial!==base.serial&&changed||base.buffer.base!==base.serial&&base.buffer.serial>0&&changed
+  const contacts=useContactFields(p.id,serial,token,!stale&&serial===base.serial&&
+    (base.protected.length>0||hidden.length>0))
   useEffect(()=>{let mounted=true;failCatalog(false)
     getCatalog().then(cs=>{if(mounted)setChoices(cs)}).catch(()=>{if(mounted)failCatalog(true)})
     return ()=>{mounted=false}
@@ -72,11 +75,12 @@ export function Materials(c:Context){
     const controller=new AbortController()
     request.current=controller
     const valid=()=>!controller.signal.aborted&&stamp===version.current
-    const evaluate=async()=>{
+    const evaluate=async(retried=false):Promise<void>=>{
+      let cursor=token.current
       try{
         await inflight.current.catch(()=>{})
         if(!valid())return
-        const cursor=token.current
+        cursor=token.current
         const state=await api<CheckSummary&{id:string;serial:number;buffer:number}>("/api/materials/check",
           {id:p.id,serial,buffer:cursor,changes:bound},"POST",controller.signal)
         if(!valid())return
@@ -84,10 +88,14 @@ export function Materials(c:Context){
           throw Error("检查结果与当前版本不一致")
         showLive(state)
       }catch(e){
-        if(valid()){
-          failCheck(true)
-          if((e as {status?:number}).status===409)setConflict(true)
+        const conflict=(e as {status?:number}).status===409
+        if(conflict&&valid()){
+          // A local autosave can finish before a delayed read of its old cursor.
+          await inflight.current.catch(()=>{})
+          if(!valid())return
+          if(!retried&&cursor!==token.current){await evaluate(true);return}
         }
+        if(valid()){failCheck(true);if(conflict)setConflict(true)}
       }finally{if(valid())waitForCheck(false)}
     }
     if(!delay||document.hidden)void evaluate()
@@ -95,11 +103,15 @@ export function Materials(c:Context){
   }
   const label=(key:string)=>summary.fields.find(x=>x.key===key)?.label||key
   const values={...base.values,...updates}
+  const contactValues={...contacts.values,...updates}
   const current=!changed&&!checking&&!checkFailed?{missing:base.missing,errors:base.errors}:live
   const unresolved=current.missing
   const badFields=unresolved.filter(k=>!!current.errors[k])
-  const total=summary.fields.filter(f=>needed(f.key,values)).length
-  const countText=stale?"请核对版本":checkFailed?"检查未完成":unresolved.length?"待补资料 · "+unresolved.length:"本机必填项已填齐"
+  const tally=summary.fields.filter(f=>needed(f.key,values)).length
+  const lastTotal=useRef(tally)
+  useLayoutEffect(()=>{if(!checking&&!checkFailed&&!stale)lastTotal.current=tally},[checking,checkFailed,stale,tally])
+  const total=checking?lastTotal.current:tally
+  const countText=stale?"请核对版本":checkFailed?"检查未完成":checking&&!unresolved.length?"正在检查…":unresolved.length?"待补资料 · "+unresolved.length:"本机必填项已填齐"
   const changedField=(k:string)=>Object.hasOwn(updates,k)||hidden.includes(k)||cleared.includes(k)
   const removed=(k:string)=>privateKeys.has(k)&&(Object.hasOwn(updates,k)?!updates[k].trim()&&(base.protected.includes(k)||hidden.includes(k)):cleared.includes(k))
   const hasSecret=(k:string)=>!removed(k)&&(base.protected.includes(k)||hidden.includes(k))
@@ -116,9 +128,10 @@ export function Materials(c:Context){
       token.current=a.buffer;synced.current=bound
       if(stamp===version.current){
         setDate(a.updated);setAuto(a.count?"saved":"idle");setError("")
-        if(clear||!a.count&&Object.keys(bound).every(k=>bound[k]==="")){
+        if(clear||!a.count){
           const empty={};synced.current=latest.current=empty;edit(empty);setHidden([]);setCleared([]);setError("")
-          if(clear){showLive(base);failCheck(false);waitForCheck(false)}
+          contacts.reload()
+          showLive(base);failCheck(false);waitForCheck(false)
         }
       }
     })
@@ -163,24 +176,48 @@ export function Materials(c:Context){
     if(!diff?.preview||pending||exclusive.current)return
     exclusive.current=true
     setPending(true)
-    const result=await act('save',{serial,changes:updates,buffer:token.current,restore,preview:diff.preview})
+    let reason=""
+    const result=await act('save',{serial,changes:updates,buffer:token.current,restore,preview:diff.preview},undefined,e=>{reason=e.message})
     exclusive.current=false;setPending(false)
     if(result?.saved){
       cancelChecks();version.current++;setCleared([]);showLive(diff);failCheck(false);waitForCheck(false)
       const empty={};synced.current=latest.current=empty;token.current=0;edit(empty);setHidden([])
       recover(null);setDiff(null);dirty(false);setAuto("idle");setSerial(serial+1)
-    }else setError("保存未确认。请核对版本和暂存状态，不要重复提交。")
+    }else{
+      setError(reason||"保存未确认。请核对版本和暂存状态，不要重复提交。")
+      setDiff(null);recover(null)
+    }
   }
+  const pendingFocus=useRef<AbortController|null>(null)
+  useLayoutEffect(()=>()=>pendingFocus.current?.abort(),[p.id])
   function focus(k:string){
+    pendingFocus.current?.abort()
+    const task=new AbortController()
+    pendingFocus.current=task
     const target=k==="tag"&&!values.category?"category":k
     const move=()=>{
-      const entry=document.getElementById("f-"+target)
-      if(entry){
-        entry.focus({preventScroll:true})
-        entry.scrollIntoView({behavior:"instant",block:"center",inline:"nearest"})
-      }
+      if(task.signal.aborted)return true
+      const entry=target==="regions"?document.querySelector<HTMLElement>("#item-regions input[type=radio]:checked, #scope-specific input"):document.getElementById("f-"+target)
+      if(!entry||entry.matches(":disabled")||entry.closest("[inert]"))return false
+      task.abort()
+      entry.focus({preventScroll:true})
+      ;(entry.closest(".el-select__wrapper,.el-radio")||entry).scrollIntoView({behavior:"instant",block:"center",inline:"nearest"})
+      return true
     }
-    if(diff){setDiff(null);recover(null);window.setTimeout(move,0)}else move()
+    // ElementField mounts the React portal after its Vue label and slot.
+    // Wait for the actual input, also in background tabs without animation frames.
+    const reveal=()=>{
+      if(move())return
+      const area=document.getElementById("item-"+target)?.closest(".page")
+      if(!area)return
+      const observer=new MutationObserver(move)
+      observer.observe(area,{childList:true,subtree:true,attributes:true,attributeFilter:["disabled","inert","id"]})
+      const cancel=()=>task.abort()
+      document.addEventListener("pointerdown",cancel,{signal:task.signal,capture:true})
+      document.addEventListener("keydown",cancel,{signal:task.signal,capture:true})
+      task.signal.addEventListener("abort",()=>observer.disconnect(),{once:true})
+    }
+    if(diff){setDiff(null);recover(null);window.setTimeout(reveal,0)}else reveal()
   }
   // Inactive browser tabs may suspend animation frames indefinitely. Use the mounted form directly.
   const deferredField=useRef("")
@@ -193,19 +230,20 @@ export function Materials(c:Context){
   },[p.id,choices,optionsError])
   async function openBackup(file:File){
     try{
-      if(!file.name.toLowerCase().endsWith(".hfd")||file.size>86016)throw new Error("请选择工作台导出的加密 .hfd 备份。")
+      if(!file.name.toLowerCase().endsWith(".hfd")||file.size>86016)throw new Error("请选择工作台导出的 .hfd 备份。")
       const bytes=new Uint8Array(await file.arrayBuffer())
       let raw=""
       for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.slice(i,i+4096))
       await preview({importFile:btoa(raw)})
     }catch(e){setError((e as Error).message)}
   }
-  const groups=[{name:"商店文案",keys:["shortDescription","description","reviewerGuide","privacyFacts"],icon:FileText},
-    {name:"发布主体与分发",keys:["publisher","support","regions","category","tag"],icon:Shield},
+  const groups=[{name:"发布国家或地区",keys:["regions"],icon:Shield},
+    {name:"可本地化基本信息",keys:["shortDescription","description","reviewerGuide","privacyFacts"],icon:FileText},
+    {name:"发布主体与分类",keys:["publisher","support","category","tag"],icon:Shield},
     {name:"备案与内容分级",keys:["filing","aiDeclaration","aiTypes","ageRating"],icon:ClipboardCheck},
     {name:"隐私与权属",keys:["privacyPolicy","privacyLabels","rights"],icon:Shield},
-    {name:"私有审核联系人",keys:["reviewerName","reviewerPhone","reviewerEmail"],icon:UserRound}]
-  const status=auto==="writing"?(stampAt?"上次暂存 · "+stamp(stampAt):"尚未暂存"):auto==="failed"?"暂存未完成，请保留当前页":auto==="restored"?"已找回上次未保存的编辑":auto==="saved"?"已加密暂存 · "+stamp(stampAt):base.origin?origins[base.origin]:"尚未保存"
+    {name:"联系方式",keys:contactKeys,icon:UserRound}]
+  const status=auto==="writing"?(stampAt?"上次暂存 · "+stamp(stampAt):"尚未暂存"):auto==="failed"?"暂存未完成，请保留当前页":auto==="restored"?"已找回上次未保存的编辑":auto==="saved"?"已暂存 · "+stamp(stampAt):base.origin?origins[base.origin]:"尚未保存"
   const locked=busy&&["preview","submit"].includes(p.jobs[0]?.type)
   const disabled=locked||pending||stale
   function links(keys:string[],modal=false){
@@ -241,12 +279,18 @@ export function Materials(c:Context){
         {error&&<Alert kind="danger">{error}</Alert>}
         {auto==="failed"&&!stale&&<button type="button" className="secondary" disabled={disabled} onClick={()=>{setAuto("writing");void flush().catch(()=>{})}}>重新暂存</button>}
         {locked&&<Alert>正在核对正式申请，完成后可继续编辑。</Alert>}
-        {groups.map((g,i)=><article key={g.name} className="sheet block"><div className="section-head"><h2><g.icon size={17}/>{g.name}</h2>{i===0?<Pill>简体中文</Pill>:null}</div>
-          {i===1&&(choices?<Recommendation p={p} choices={choices} change={change} values={values} disabled={disabled}/>:optionsError?
+        {groups.map((g,i)=><article key={g.name} className="sheet block publication-section"><div className="section-head"><h2>{g.name}</h2></div>
+          {i===1&&<div className="language-row"><span>语言：</span><span>简体中文 · 默认</span></div>}
+          {i===0&&optionsError&&<div className="actions"><small>地区目录读取失败。</small><button className="secondary" type="button" onClick={()=>refreshCatalog(x=>x+1)}>重新加载选项</button></div>}
+          {i===2&&(choices?<Recommendation p={p} choices={choices} change={change} values={values} disabled={disabled}/>:optionsError?
             <div className="actions"><small>本机分类和地区目录读取失败。</small><button className="secondary" type="button" onClick={()=>refreshCatalog(x=>x+1)}>重新加载选项</button></div>:<small role="status">正在加载分类和地区选项…</small>)}
-          {g.icon===UserRound&&<Alert>仅用于审核联系，按当前 Windows 账户加密。私密内容不回显。请勿输入验证码、口令或私钥。</Alert>}
-          <fieldset disabled={disabled} className={"field-grid group-"+i+(g.icon===UserRound?" contacts":"")}>{g.keys.map(key=>summary.fields.find(f=>f.key===key)!).filter(Boolean).map(f=>
-            <FieldEditor key={f.key} p={p} f={f} values={values} choices={choices} change={change}
+          {g.icon===UserRound&&<><small className="contact-copy">审核人员将通过以下方式联系应用负责人。手机验证请在华为开发者中心完成。</small>
+            {contacts.error?<div className="actions" role="alert">{contacts.error}{contacts.conflict?
+              <button type="button" className="text" onClick={()=>c.goto("review")}>返回审核记录</button>:
+              <button type="button" className="text" onClick={contacts.reload}>重新读取</button>}</div>:
+            contacts.unavailable&&<span className="sr-only" role="status">正在读取本版联系方式…</span>}</>}
+          <fieldset disabled={disabled||g.icon===UserRound&&contacts.unavailable} className={"field-grid group-"+i+(g.icon===UserRound?" contacts":"")}>{g.keys.map(key=>summary.fields.find(f=>f.key===key)!).filter(Boolean).map(f=>
+            <FieldEditor disabled={disabled||f.private&&contacts.unavailable} key={f.key} p={p} f={f} values={f.private?contactValues:values} choices={choices} change={change}
               error={checkFailed||stale?undefined:current.errors[f.key]} missing={unresolved.includes(f.key)}
               waiting={checkFailed||stale} changed={changedField(f.key)} temporary={temporary}
               stored={hasSecret(f.key)} removed={removed(f.key)}/>)}</fieldset>
@@ -257,11 +301,11 @@ export function Materials(c:Context){
         {progress}
         <article className="sheet block history-box"><div className="section-head"><h2><History size={17}/>历史与恢复</h2>
           {base.serial>0&&<a className="text" href={projectUrl(p.id)+"/backup/"+base.serial} download><Download size={15}/>导出备份</a>}</div>
-          {!base.history.length&&<p>首次正式保存后，会在本机建立加密备份。</p>}
+          <small>资料和备份由当前 Windows 账户保护。换机或重装系统前请保留原件。</small>
           <div className="history-list">{base.history.map(h=><div key={h.serial} className="history-item">
             <div><b>#{h.serial} · {origins[h.origin]}</b><small>{stamp(h.created,true)}</small></div>
             <button type="button" id={"history-"+h.serial} className="text" disabled={disabled||changed} onClick={()=>preview({history:h.serial})}>{h.serial===base.serial?"查看记录":"比较并恢复"}</button></div>)}</div>
-          <details className="recovery"><summary>从加密备份找回 · {base.backups.length} 份</summary>
+          <details className="recovery"><summary>从备份找回 · {base.backups.length} 份</summary>
             <small>备份与草稿库分开保存。支持在这台电脑、同一 Windows 账户和同一应用版本下恢复。换账户或重装系统后可能无法解密。</small>
             {base.backups.map(f=><button type="button" className="text" disabled={disabled||changed} onClick={()=>preview({backup:f.id})} key={f.id}>检查备份 #{f.id.split("-")[0]} · {stamp(f.created,true)}</button>)}
             <label>载入 .hfd 备份<input type="file" aria-label="载入本机备份" accept=".hfd" disabled={disabled||changed} onChange={e=>{const file=e.target.files?.[0];if(file)void openBackup(file);e.target.value=""}}/></label>
@@ -280,7 +324,7 @@ export function Materials(c:Context){
       {diff.snapshot&&<details open={!diff.delta.length}><summary>查看这份记录的公开字段</summary>{Object.entries(diff.snapshot).map(([k,v])=><div className="snapshot-line" key={k}><b>{label(k)}</b><p>{human(k,v,choices)}</p></div>)}</details>}
       {diff.missing.length>0?<Alert kind="warn"><strong>仍需补充 {diff.missing.length} 项</strong>{restore?<p>{diff.missing.map(label).join("、")}</p>:<><small>点击可返回对应字段。保存只更新本地记录。</small>{links(diff.missing,true)}</>}</Alert>:<Alert>本地填写检查通过。官方资料、验证及权属证明仍需独立核实。</Alert>}
       {error&&<Alert kind="danger">{error}</Alert>}
-      <small>保存只更新本机加密草稿，不会向华为提交资料或申请审核。</small>
+      <small>保存只更新本机草稿和备份，不会向华为提交资料或申请审核。</small>
       <div className="actions end"><button type="button" className="secondary" disabled={pending} onClick={()=>setDiff(null)}>返回编辑</button>
         {!!diff.delta.length&&<button type="button" id="save-draft" className="primary" disabled={!diff.preview||disabled} onClick={save}><Save size={16}/>{restore?"恢复为新记录":"保存到本机"}</button>}</div>
     </Modal>}
@@ -290,6 +334,8 @@ export function Materials(c:Context){
 export function Review(c:Context){
   const {p,summary,goto}=c
   const demo=summary.offlineReview
+  const [showDemo,open]=useState(false)
+  if(demo&&showDemo)return <RepairDemo exit={()=>{open(false);requestAnimationFrame(()=>document.getElementById("open-repair-demo")?.focus({preventScroll:true}))}}/>
   return <div className="columns review-local">
     <div className="stack">
       {p.correction?<CorrectionPanel {...c}/>:<article className="sheet block">
@@ -317,6 +363,11 @@ export function Review(c:Context){
         </dl>
         <button className="secondary" type="button" onClick={()=>goto("store")}>查看待补资料<ArrowRight size={15}/></button>
       </article>
+      {demo&&p.correction&&<article className="sheet block">
+        <h2>技术问题怎么改</h2>
+        <p>用清单计数错误走一遍复现、对比代码和本机复验。</p>
+        <button type="button" id="open-repair-demo" className="secondary" onClick={()=>open(true)}>查看技术整改演练</button>
+      </article>}
       <Gate {...c}/>
     </div>
   </div>

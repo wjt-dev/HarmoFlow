@@ -33,6 +33,8 @@ ui/src/events.ts 抽取重放事件去重与重连生命周期，改为本地 Ht
 
 ## 随附运行库
 
+表单选择器、单选和复选框复用 [Element Plus 2.14.10](https://github.com/element-plus/element-plus) 和 [Vue 3.5.48](https://github.com/vuejs/core) 的运行时，均采用 MIT 许可。鸿流通过 ElementField 在 React 组件内管理这些控件和焦点。打包程序逐项收集实际进入前端的依赖许可。
+
 前端使用 React 19.2.4、React DOM 19.2.4、Scheduler（MIT）及 lucide-react 0.468.0（ISC 和包含的 MIT 部分）。完整版权与许可由 ui/build.mjs 从锁定依赖提取至打包的 licenses.txt。TypeScript 和 esbuild 仅在构建时使用。DevEco、Codex、AGC 和 HarmonyOS 工具的许可及账号由各提供方管理，未嵌入其凭据。
 
 Harmony Ops v0.4.5 只用于核对发布流程。未复制其代码或移植默认问卷答案。其余候选工具的运行库也未引入。

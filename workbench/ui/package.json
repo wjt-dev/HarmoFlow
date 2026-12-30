@@ -8,9 +8,11 @@
     "build": "npm run check && node build.mjs"
   },
   "dependencies": {
+    "element-plus": "2.14.10",
     "lucide-react": "0.468.0",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "vue": "3.5.48"
   },
   "devDependencies": {
     "@types/react": "19.2.7",

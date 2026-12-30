@@ -1,0 +1,15 @@
+.creation-form{display:flex;flex-direction:column;gap:15px;min-width:0}
+.creation-form .two-input{align-items:start}
+.creation-form label,.creation-model{min-width:0}
+.creation-form .bundle-row{display:flex;align-items:center;justify-content:space-between;min-height:24px;margin-bottom:7px;gap:10px}
+.creation-form .bundle-row button{padding:0;min-height:0;line-height:1.5;font-size:13px}
+.creation-form .creation-hint{display:block;min-height:20px;font-size:13px;line-height:20px;font-weight:400;overflow-wrap:anywhere;margin:4px 0 0}
+.creation-form label>.creation-hint{margin:0}
+.creation-form .creation-hint.invalid,.creation-form [aria-invalid=true]+small{color:var(--bad,#bb3030)}
+.creation-form :is(input,textarea)[aria-invalid=true]{border-color:var(--bad,#bb3030)}
+.creation-form textarea{min-height:96px}
+.creation-form :is(input,textarea){scroll-margin-block:80px}
+.creation-form .actions.end{margin-top:0}
+:root[data-theme="dark"] .creation-form .creation-hint.invalid{color:#ffaaa4}
+:root[data-theme="dark"] .creation-form :is(input,textarea)[aria-invalid=true]{border-color:#e88781}
+@media(max-width:540px){.creation-form .two-input{grid-template-columns:1fr;gap:12px}.creation-form{gap:12px}}

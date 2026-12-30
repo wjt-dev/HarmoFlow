@@ -20,7 +20,8 @@ export type Revision={id:string;name:string;code:number;state:RevisionState;boun
 export type Group={id:string;name:string;bundle:string;revisions:Revision[]}
 export type Field={key:string;label:string;limit:number;private:boolean;reusable:boolean}
 export type Provider={legacyCredential?:boolean;id:string;model:string;endpoint:string;adapter:string;mode:string;max_output_tokens:number;timeout_s:number;credential_ref:string;digest:string}
-export type Overview={offlineReview:boolean;codexEnabled:boolean;providers:Provider[];provider?:Provider|null;agents:{name:string;available:boolean;connected:boolean;limit:string}[];projects:Group[];model:string;fields:Field[];cursor:number;build:string;active:{revision:string;id:string;kind:string;state:string}[]}
+export type CreationRule={min:number;max:number;pattern?:string;message:string}
+export type Overview={creationRules:Record<string,CreationRule>;offlineReview:boolean;codexEnabled:boolean;providers:Provider[];provider?:Provider|null;agents:{name:string;available:boolean;connected:boolean;limit:string}[];projects:Group[];model:string;fields:Field[];cursor:number;build:string;active:{revision:string;id:string;kind:string;state:string}[]}
 export type Spec={bundle:string;name:string;request:string;interface?:string;versionCode:number;versionName:string;preserve?:{kind:string;source:string;parent:string};increment?:{mode:"reuse"|"patch";rationale:string}}
 export type Checks={title:string;steps:{id:string;tap?:string;see:Record<string,string>;times?:number}[]}
 export type Official={submissionDigest?:string|null;officialUpdate?:number|null;teamDigest?:string;appId:string;versionId:string;packageId:string;projectId:string;source:string;state:number;event:string;observation:string;
@@ -45,5 +46,5 @@ export type Correction={
 export type Project={correction:Correction|null;provider?:Provider|null;recovery?:{token:string;steps:number;hap:string;source:string;design:string}|null;id:string;version:number;project:string;spec:Spec;model:string;state:RevisionState;checks:Checks|null;designHash:string|null;
   approved:boolean;incoming?:LocalPackage|null;comparison?:Readback|null;info:Info|null;remote:Official|null;materials:Draft;gate:Checkpoint|null;events:LogEvent[];jobs:Job[];snapshots:Official[];latest:boolean;parent:string|null;pending?:{spec:Spec;model:string}|null}
 export type Tab="home"|"design"|"build"|"store"|"review"
-export type Act=(verb:string,data?:Record<string,unknown>,go?:Tab)=>Promise<{id?:string;job?:string;saved?:boolean;model?:string}|undefined>
+export type Act=(verb:string,data?:Record<string,unknown>,go?:Tab,onError?:(failure:{message:string;field?:string;status?:number})=>void)=>Promise<{id?:string;job?:string;saved?:boolean;model?:string}|undefined>
 export type Context={p:Project;locate:(field:string)=>void;consumeField:()=>string;selectVersion:(id:string)=>void;summary:Overview;busy:boolean;act:Act;goto:(t:Tab)=>void;revise:(note?:string)=>void;notify:(v:string)=>void;dirty:(v:boolean,flush?:()=>Promise<boolean>)=>void}

@@ -1,3 +1,4 @@
+import {Picker} from "./Picker"
 import {useRef, useState} from "react"
 import {ExternalLink, X} from "lucide-react"
 import type {Project} from "../shared/contracts"
@@ -30,15 +31,14 @@ export function RatingInput({project:p,id,value,onChange,help}:{project:Project;
   function reset(){++ref.current;offer("");warn("");paste("")}
   return <>
     <div className="rating-row">
-      <select id={id} aria-describedby={help} aria-label="官方分级问卷结果" value={simple||(value?"multiple":"")} onChange={e=>{
-        const next=e.target.value
+      <Picker id={id} aria-describedby={help} aria-label="官方分级问卷结果" value={simple||(value?"multiple":"")} onPick={next=>{
         if(next==="multiple")return
         reset();onChange(next?JSON.stringify({HW:next}):"")
       }}>
         <option value="">未取得结果，先留空</option>
         {value&&!simple&&<option value="multiple" disabled>{ratingText(value)}</option>}
         {hw.map(v=><option key={v} value={v}>华为 {v}</option>)}
-      </select>
+      </Picker>
       <a href={docs+"hdc-console"} rel="noreferrer" target="_blank">打开华为开发者中心 <ExternalLink size={13}/></a>
     </div>
     <div className="rating-links">

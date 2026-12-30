@@ -1,0 +1,107 @@
+/* Element Plus form metrics observed in the version editor, in CSS pixels.
+   Desktop uses a 40px inset, 220px caption, 12px label gap and a 500px editor. */
+:root[data-theme="dark"] {
+  --base:#212121;--panel:#121212;--ghost:#1c1c1d;--wash:#242426;--soft-info:#212123;
+  --rule:#343436;--line:#464648;--ink:#fff;--sub:#b2b2b6;--faint:#aaaab0;--active:#007dff;
+}
+:root[data-theme="dark"] .rail,:root[data-theme="dark"] .topline {background:var(--panel)}
+:root[data-theme="dark"] .page .tabs {background:var(--base)}
+:root[data-theme="dark"] .forms .field-body>:is(input,textarea):enabled {background:var(--panel)}
+:root[data-theme="dark"] .hf-popup.el-popper {--el-bg-color-overlay:#222224;--el-fill-color-light:#303033}
+.page .publish-columns {column-gap:12px;--pad-form:40px}
+.page .publish-columns .forms {gap:0}
+.page .publish-columns .forms .draft-head {border:0;border-bottom:1px solid var(--rule);padding:16px var(--pad-form)}
+.page .publish-columns .forms .draft-head h2 {font-size:18px}
+.page .forms .draft-head #preview-diff {border-radius:6px;min-width:96px;min-height:36px;padding:8px 15px;font-size:14px;font-weight:500}
+.publish-columns .forms .draft-controls {background:var(--panel);border:0;justify-content:space-between;gap:10px;padding:12px var(--pad-form) 0}
+.publish-columns .forms>.publication-section.sheet.block {
+  position:relative;padding:26px var(--pad-form) 32px;border:0;border-radius:0;box-shadow:none;background:var(--panel);gap:20px;
+}
+.publish-columns .forms>.publication-section+.publication-section:before {
+  position:absolute;top:0;left:var(--pad-form);right:var(--pad-form);height:1px;background:var(--line);content:"";
+}
+.publish-columns .forms>.publication-section+.publication-section {padding-top:29px}
+.publish-columns .publication-section .section-head h2 {font-weight:500;font-size:20px;line-height:1.5}
+.page .forms .publication-section .field-grid {display:grid;grid-template-columns:minmax(0,1fr);row-gap:20px;min-inline-size:0}
+.page .forms .publication-section .field {display:block;min-width:0;grid-column:1/-1}
+.page .forms .hf-form .el-form-item {margin-bottom:0;align-items:flex-start}
+.page .forms .hf-form .el-form-item__label,.forms .language-row>span:first-child {
+  justify-content:flex-end;flex-wrap:nowrap;align-items:flex-start;gap:0;
+  padding:0 12px 0 0;height:auto;min-height:32px;line-height:32px;text-align:right;color:var(--ink);font-size:14px;font-weight:400;
+}
+.page .forms .hf-form .el-form-item.is-required .el-form-item__label:before {margin:0 4px 0 0}
+.hf-caption {display:flex;flex-direction:column;align-items:flex-end;min-width:0}
+.forms .hf-caption .label-main {font-weight:400;line-height:32px;text-wrap:balance}
+.forms .hf-caption .field-status {font-size:12px;line-height:18px;font-weight:400}
+.forms .field-body {display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;width:100%;max-width:500px}
+.forms .field-body>.field-foot {min-width:0}
+.page .forms .publication-section .field-body>input,.page .forms .publication-section .field-body>textarea {
+  box-sizing:border-box;border-radius:6px;padding:6px 12px;min-height:36px;font-size:14px;line-height:1.5
+}
+.page .forms .publication-section .field-body>input {height:36px}
+.page .forms .publication-section .field-body>textarea {min-height:92px;resize:vertical}
+.page .forms .publication-section .field-body>#f-description {min-height:157px}
+.forms .field-body summary {max-width:100%;color:var(--sub);line-height:1.6}
+.forms .field-body .field-help {display:block;max-width:54em;line-height:1.65}
+.forms .field-body .word-count {color:var(--sub)}
+.forms .contact-copy {color:var(--sub);margin-top:-12px;font-size:13px;line-height:1.65}
+.forms .hf-contact .el-input__wrapper {height:36px;min-height:36px;padding:1px 11px;background:var(--panel);border-radius:6px}
+.page .forms .contacts .field .hf-contact input.el-input__inner {
+  font:inherit;font-size:14px;height:34px;min-height:0;line-height:34px;padding:0;border:0;border-radius:0;
+  background:transparent;box-shadow:none;outline:0;color:var(--ink);min-width:0;
+}
+.forms .contacts .has-error .el-input__wrapper {box-shadow:inset 0 0 0 1px var(--danger)}
+.page[aria-busy="true"] .forms .contacts {visibility:hidden}
+.forms .language-row {display:grid;grid-template-columns:220px minmax(0,1fr);align-items:center;line-height:36px;font-size:14px;color:var(--ink)}
+.forms .distribution,.hf-scope .el-radio-group {display:flex;flex-direction:column;align-items:flex-start;width:100%;gap:0;min-width:0}
+.page .forms .distribution .el-radio {height:36px;gap:0;align-items:center;flex-wrap:nowrap;font-weight:500;margin:0 40px 0 0;line-height:32px;color:var(--ink)}
+.page .forms .distribution .el-radio__label,.page .forms .distribution .el-checkbox__label {font-size:14px;padding-left:8px;line-height:32px;color:var(--ink);white-space:normal}
+.page .forms .distribution .el-radio__inner,.page .forms .distribution .el-checkbox__inner {width:16px;height:16px}
+.page .forms .distribution .el-radio__inner:after {width:8px;height:8px;background:var(--brand-blue)}
+.page .forms .distribution .el-radio__input.is-checked .el-radio__inner {border-color:var(--brand-blue);background:var(--panel)}
+.page .forms .distribution .el-radio__input.is-checked+.el-radio__label {color:var(--ink)}
+.page .forms .distribution .el-checkbox {height:auto;min-height:32px;gap:0;flex-wrap:nowrap;white-space:normal;align-items:baseline}
+.page .forms .distribution .el-checkbox__label {line-height:22px}
+.page .forms .distribution .el-checkbox__inner:after {left:5px;top:2px}
+.page .forms .distribution :is(.el-checkbox,.el-radio) input {height:1px;min-height:0;width:1px;padding:0;border:0;margin:0;box-shadow:none}
+.page .forms .distribution .scope-choice {display:flex;align-items:center;gap:0;flex-wrap:wrap;margin-top:10px}
+.forms .distribution .scope-choice button {font-weight:400;font-size:13px;line-height:1.65;padding:0;text-decoration:none}
+.forms .distribution .scope-choice button:hover {text-decoration:underline}
+.page .forms .distribution p {color:var(--ink2);font-size:14px;line-height:22px;margin:0;overflow-wrap:anywhere}
+.forms .distribution .scope-note {display:grid;gap:3px;margin-top:18px}
+.page .forms .distribution .scope-note p {color:var(--sub);font-size:13px;padding-inline-start:24px}
+.forms #item-regions .field-body {max-width:none;gap:8px}
+.forms .distribution .hf-choice {max-width:500px;margin-top:10px}
+.forms>.actions.end:last-child {background:var(--panel);padding:0 var(--pad-form) 22px}
+.page .publish-columns .release-side>.sheet.block {border-radius:8px;border:0;box-shadow:none}
+.page .publish-columns .release-side {gap:14px}
+.page .publish-columns .release-side>.sheet:first-child {border-start-start-radius:0;border-start-end-radius:0}
+@container workspace (min-width:890px){
+  .page .publish-columns {grid-template-columns:minmax(0,1fr) clamp(278px,25%,348px)}
+}
+@container editor (max-width:730px){
+  .page .publish-columns .forms .sheet,.page .publish-columns .forms .draft-controls {--pad-form:22px}
+  .page .forms .hf-form .el-form-item__label {width:190px!important}
+  .forms .language-row {grid-template-columns:190px minmax(0,1fr)}
+}
+@container editor (max-width:560px){
+  .page .forms .hf-form .el-form-item {display:block}
+  .page .forms .hf-form .el-form-item__label {justify-content:flex-start;text-align:left;width:100%!important}
+  .hf-caption {flex:1;flex-direction:row;align-items:center;justify-content:space-between}
+  .forms .language-row {display:flex}
+}
+@container workspace (max-width:773px){
+  .page .publish-columns {row-gap:12px;--pad-form:16px}
+  .page .publish-columns .forms .draft-head {padding:12px 15px}
+  .page .publish-columns .forms .draft-head h2 {font-size:16px}
+  .page .publish-columns .forms .draft-controls {padding:0;background:transparent}
+  .page .publish-columns .forms>.publication-section.sheet.block {padding:18px 16px;border-radius:8px;gap:16px}
+  .publish-columns .forms>.publication-section+.publication-section:before {display:none}
+  .publish-columns .publication-section .section-head h2 {font-size:18px}
+  .page .forms .hf-form .el-form-item {display:block}
+  .page .forms .hf-form .el-form-item__label {justify-content:flex-start;text-align:left;width:100%!important}
+  .hf-caption {flex:1;flex-direction:row;align-items:center;justify-content:space-between}
+  .forms .language-row {display:flex}
+  .page .forms .distribution .scope-choice button {margin-left:24px}
+  .page .publish-columns .release-side>.sheet:first-child {border-radius:8px}
+}

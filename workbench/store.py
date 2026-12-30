@@ -114,7 +114,7 @@ def summary(db):
                                  bound=bool(r['remote'])))
         groups.append(dict(id=row['id'],name=row['name'],bundle=row['bundle'],revisions=versions))
     groups.sort(key=lambda p:not any(v['bound'] for v in p['revisions']))
-    return dict(projects=groups,offlineReview=corrections.offline(db),**providers.choices(db),model=setting(db,'model','default'),fields=materials.rows(),
+    return dict(projects=groups,creationRules=CREATION_RULES,offlineReview=corrections.offline(db),**providers.choices(db),model=setting(db,'model','default'),fields=materials.rows(),
                 cursor=one(db,'select coalesce(max(seq),0) from events')[0],
                 active=[dict(row) for row in db.execute("select revision,id,kind,state from jobs where state in ('running','queued')")])
 
@@ -180,25 +180,73 @@ def queue(db,row,kind,values=None):
     event(db,row['id'],'queued','任务已入队',job)
     return dict(id=row['id'],job=job)
 
+# These limits are the subset shared by the project generator and the UI.
+# Existing sealed versions and imported package identities must never be rewritten.
+CREATION_RULES = {
+    'name': dict(min=1, max=30, pattern=r'[^\\/:*?"<>|]+',
+                 message='应用名称用 1–30 个字，请去掉斜杠、冒号、星号、问号、引号和尖括号等符号。'),
+    'request': dict(min=6, max=4000, message='请用 6–4000 个字写清楚要做什么。'),
+    'versionName': dict(min=5, max=28, pattern=r'[0-9]+\.[0-9]+\.[0-9]+',
+                        message='版本名称用三段数字，例如 1.0.0，最多 28 个字符。'),
+    'code': dict(min=1, max=2147483647, message='内部版本码请填 1 到 2147483647 之间的整数。'),
+    'bundle': dict(min=7, max=90, pattern=r'[a-z](?:[a-z0-9_]*[a-z0-9])?(?:\.[a-z](?:[a-z0-9_]*[a-z0-9])?){2,}',
+                   message='包名请用 7–90 个字符，至少三段，如 com.studio.notes。每段用小写字母开头，只能含小写字母、数字和下划线，结尾不能用下划线。'),
+    'model': dict(min=2, max=70, pattern=r'[a-zA-Z0-9][a-zA-Z0-9.-]*',
+                  message='模型名用 2–70 个英文或数字字符，可含点和短横线，首位用字母或数字。')
+}
+
+def creation_value(key, raw):
+    rule = CREATION_RULES[key]
+    try:
+        value = text(raw, key, rule['min'], rule['max'], rule.get('pattern'))
+    except Problem:
+        raise Problem(rule['message'], 400, field=key) from None
+    if key in ('name', 'request', 'model'):
+        try:
+            no_credentials(value)
+        except Problem as exc:
+            raise Problem(str(exc), exc.code, field=key) from None
+    return value
+
 def create(db,body,parent=None):
     if parent:
         old=json.loads(parent['doc'])['spec']
         check(parent['id']==latest(db,parent['project'])['id'],'请先切换至最新版本')
         name,bundle=old['name'],old['bundle']
+        for key in ('bundle','name'):
+            if key in body and body[key]!=old[key]:
+                raise Problem('新版本沿用原应用的名称和包名。请重新打开当前项目。',409)
         code=body.get('code',old['versionCode']+1)
-        check(type(code) is int and code>old['versionCode'],'新版本码必须大于当前版本')
     else:
-        name=text(body.get('name'),'应用名',1,30)
-        bundle=body.get('bundle') or 'com.harmoflow.app'+digest(name.encode())[:10]
+        name=creation_value('name',body.get('name'))
+        raw=body.get('bundle','')
+        bundle=creation_value('bundle',raw) if not isinstance(raw,str) or raw.strip() else 'com.harmoflow.app'+digest(name.encode())[:10]
         code=body.get('code',1000001)
-    spec=spec_for(name,bundle,code,body.get('versionName','1.0.0'),body.get('request'))
+    bounds=CREATION_RULES['code']
+    if type(code) is not int or not bounds['min']<=code<=bounds['max']:
+        raise Problem(bounds['message'],400,field='code')
+    if parent and code<=old['versionCode']:
+        raise Problem('内部版本码必须大于 '+str(old['versionCode'])+'。',409,field='code')
+    request=creation_value('request',body.get('request'))
+    version=creation_value('versionName',body.get('versionName','1.0.0'))
+    if body.get('provider','codex')=='codex' and body.get('model'):
+        creation_value('model',body['model'])
+    try:
+        spec=spec_for(name,bundle,code,version,request)
+    except Problem as exc:
+        if '包名' in str(exc) and not parent:
+            raise Problem(str(exc),exc.code,field='bundle') from None
+        raise
     name,bundle=spec['name'],spec['bundle']
     p=pid(bundle)
     if parent:
         check(p==parent['project'] and parent['id']==rid(bundle,parent['code']),'父项目与规范包名不符')
     r=rid(bundle,code)
     if not parent:
-        check(not one(db,'select id from projects where bundle=? or name=?',bundle,name),'已存在同名应用或相同包名，请在对应项目中新建版本')
+        if one(db,'select id from projects where name=?',name):
+            raise Problem('本机已有同名应用。请换一个名称，或在原项目中新建版本。',409,field='name')
+        if one(db,'select id from projects where bundle=?',bundle):
+            raise Problem('本机已有这个包名。请换一个包名，或在原项目中新建版本。',409,field='bundle')
         db.execute('insert into projects values(?,?,?,?)',(p,name,bundle,time.time()))
     doc={'spec':spec}
     providers.attach(db,body,doc,setting(db,'model','default'))

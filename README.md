@@ -1,73 +1,88 @@
 # 鸿流 · HarmoFlow
 
-**一句话，从零生成面向鸿蒙应用商店的原生 App。**
+**用一句话做一个鸿蒙原生 App。鸿流帮你写代码、打包、跑测试，再带你准备上架资料。**
 
-[下载 Windows 11 版](https://github.com/wjt-dev/HarmoFlow/releases/latest/download/HarmoFlow-Windows-11.zip) · [快速开始](#快速开始) · [Agent 与模型](#agent-与模型接入)
-
-> 做一个出门清单，列出钥匙、手机和耳机，点一下勾选，再点一次取消，顶部显示还有几件没带。
-
-鸿流先给出界面设计和验收步骤。你确认后，它会生成 ArkTS 原生工程，自动编译打包、检查代码，再把 App 装进鸿蒙模拟器，按步骤验证操作结果。
+[下载 Windows 11 版](https://github.com/wjt-dev/HarmoFlow/releases/latest/download/HarmoFlow-Windows-11.zip) · [快速开始](#快速开始) · [开发环境](docs/windows.md) · [Agent 与模型接入](#agent-与模型接入)
 
 ## 为什么用鸿流
 
-写代码用编码助手，打包用 DevEco，测功能还要打开模拟器。等到上架，又要从几次构建里找出对应的包和截图。鸿流把开发、构建、验收和上架准备串成一条流水线，按**包名和版本码**归档。
+开发时要在代码、构建工具和模拟器之间来回切换。到了发版，又得翻文件夹，确认手上的包到底测过没有。鸿流把源码、安装包、测试截图和发布资料**按版本放在一起**。选中一版，就能接着上次的进度做。
 
-**写需求时就能定下验收标准。** 比如勾选「钥匙」后，剩余件数应从 3 变成 2，再点一次回到 3。构建完成后，可以逐步对照模拟器截图和预期结果。
-
-![鸿流发布资料页，左侧编辑商店文案，右侧列出当前版本的待补项和历史记录](docs/images/02-materials.png)
-
-## 从需求到上架准备
-
-| 阶段 | 鸿流做什么 |
+| 只有一个想法 | 已经做好了 App |
 | --- | --- |
-| 需求与设计 | 根据应用名和一句自然语言需求，列出页面控件、交互和预期结果，供你确认。 |
-| 生成与构建 | 生成单页离线 ArkUI 应用，用 Hvigor 构建 Release，保留源码、HAP 和未签名的 `.app`。 |
-| 测试与验收 | 检查 CodeLinter 实际覆盖的文件，在模拟器上按步骤操作，记录界面文字、截图和任务日志。 |
-| 上架准备 | 按包名和版本码整理商店文案、隐私说明和审核资料。点缺项可直接定位，保存前能逐项对比修改。 |
+| ![新建应用，填写应用名称和出门清单的需求](docs/images/00-idea.png) | ![发布已有应用，选择 DevEco 导出的签名包](docs/images/07-import.png) |
+| 点 **新建应用**，填个名字，用一句话说清你想做什么。只想先记下想法，可以把模型名留空，点 **保存需求**。 | 点 **发布已有应用**，选择已签名的 `.app`。核对包名、版本和签名后，直接填发布资料，省去重新开发和编译。 |
 
-**已经有签名包？** 选「发布已有应用」，直接导入 `.app`。核对包名、版本、证书和发布 Profile 后即可准备资料，跳过代码生成和编译。
+## 从一句话到安装包
 
-当前公开版支持到上架准备。AppGallery Connect（AGC）尚未接入，正式签名、上传和提审沿用你的发布流程。
+> 做一个出门清单，列出钥匙、手机和耳机。点一下勾选，再点一次取消，顶部显示还有几件没带。
 
-### Agent 与模型接入
+1. **先看它打算怎么做。** [启用 Codex](docs/windows.md#可选的原生开发环境) 后，新建应用时填好模型名，保存并点「生成设计」。在「需求与设计」里检查操作步骤。比如勾选钥匙后，剩余数应该从 3 变成 2，取消勾选后回到 3。
+2. **让它在模拟器上跑一遍。** 点「确认设计，进入构建」，再点「生成、构建并验收」。鸿流生成 ArkTS 工程，编译、检查代码，再在鸿蒙模拟器上按步骤操作。
+3. **看结果，拿到文件。** 在「构建与验收」查看截图和日志。通过后可下载原生工程、测试用的 HAP 和未签名的 `.app`。任务排队时可以取消，运行时可按页面提示停止或重试。
 
-编码 Agent 负责设计和生成源码，鸿流负责构建、验收和版本管理。扩展新 Agent 时，可以复用同一套鸿蒙工具链。
-
-- **公开版 · Codex CLI**　在「模型与工具」里设置默认模型，也可以为每个新版本单独指定。已有版本保留原来的选择。
-- **开发版 · OpenAI 兼容 API**　已用离线模拟验证连接配置、结构化输出和按版本锁定模型。实际厂商连接待验证。
-- **计划适配的 Agent**　Claude Code、OpenCode、Antigravity、WorkBuddy 企业版（CodeBuddy CLI）、DeepSeek Harness（DSH）和 Qwen Code。
+目前能生成单页、离线、无需额外权限的 ArkUI 应用。公开版做到上架准备，正式签名、上传和提审仍在 DevEco 和华为 AppGallery Connect 中完成。
 
 ## 快速开始
 
-准备好 **Windows 11、Python 3.11+ 和 Chrome 或 Edge**。[下载运行包](https://github.com/wjt-dev/HarmoFlow/releases/latest/download/HarmoFlow-Windows-11.zip) 后解压，在 `HarmoFlow` 目录打开 PowerShell。从源码启动时，先执行 `python -I -B -X utf8 build.py`。
-
-1. 按[开发环境指南](docs/windows.md)配置 Codex CLI、DevEco 和模拟器，在同一窗口启动工作台。
-
-   ```powershell
-   python -I -B -X utf8 HarmoFlow.pyz start --profile local --port 17891
-   ```
-
-2. 打开[鸿流工作台](http://127.0.0.1:17891/)，点 **新建应用**。填入应用名、可用的模型名和一句需求，保存后点 **生成设计**。
-3. 核对界面和验收步骤，点 **确认设计，进入构建**，再点 **生成、构建并验收**。任务结束后可以下载原生工程和应用包。
+在 Windows 11 上准备好 Python 3.11 或更高版本和 Chrome 或 Edge。[下载运行包](https://github.com/wjt-dev/HarmoFlow/releases/latest/download/HarmoFlow-Windows-11.zip) 并解压，在 `HarmoFlow` 文件夹里打开 PowerShell。用源码启动时，先运行 `python -I -B -X utf8 build.py`。
 
 ### 启动演练
 
-只想先看看工作台？用下面的命令打开独立示例，无需配置模型或 SDK。
+想先看看效果，运行这一行即可。演练用的是虚构的「纸间清单」，无需配置模型和鸿蒙开发工具。
 
 ```powershell
 python -I -B -X utf8 HarmoFlow.pyz start --profile demo
 ```
 
-打开[演练工作台](http://127.0.0.1:17890/)，用「纸间清单」的[模拟审核意见](workbench/example.json)练习一次资料整改。点击图片可查看大图。
+打开[演练工作台](http://127.0.0.1:17890/)，选择右上角的 **1.2.0 · 42**。这里有「发布资料」和「审核记录」两页，可以试着选地区、改文案、看修复过程。点截图可看大图。
 
-| 定位审核意见 | 预览资料差异 | 复核修改结果 |
-| --- | --- | --- |
-| ![从模拟意见跳到一句话介绍](docs/images/01-review.png) | ![对比商店文案和审核操作说明](docs/images/03-preview.png) | ![查看同一版本修改前后的资料](docs/images/04-local-check.png) |
+### 用自己的应用
 
-停止服务时，把对应启动命令中的 `start` 换成 `stop`。
+[从零开发](docs/windows.md#可选的原生开发环境)和[导入签名包](docs/windows.md#导入一个已有的签名包)需要的工具不同。按对应说明配好后，启动日常工作台。
 
-## 贡献与许可
+```powershell
+python -I -B -X utf8 HarmoFlow.pyz start --profile local --port 17891
+```
+
+打开[日常工作台](http://127.0.0.1:17891/)，左上角可以新建或导入应用，左下角可以设置模型。关掉网页后服务仍在运行。要停止服务，把对应命令里的 `start` 换成 `stop`。
+
+## Agent 与模型接入
+
+| 选哪个模型 | 名字和包名怎么填 |
+| --- | --- |
+| ![模型与工具窗口，显示 Codex CLI 的启用状态和默认模型名](docs/images/08-agent.png) | ![新建时缺少名称、需求过短、包名里有中文，三个输入框分别标出问题](docs/images/09-validation.png) |
+| 打开 **模型与工具**，填入你的 Codex CLI 能用的模型名。保存后新版本默认选它，旧版本保持原来的设置。 | **应用名称**可以用中文。**包名**用来区分应用，可以用鸿流推荐的值。自己改过包名后，改应用名称也会保留它。点保存会带你到第一处填错的地方。 |
+
+编码助手负责写代码，鸿流负责构建和测试。公开版接入了 **Codex CLI**。开发版的 OpenAI 兼容 API 已做离线验证，实际服务待验证。Claude Code、OpenCode、Antigravity、WorkBuddy 企业版、DeepSeek Harness 和 Qwen Code 在适配计划中。
+
+## 上架资料怎么填
+
+| 找到还没填的地方 | 选择发布地区 |
+| --- | --- |
+| ![发布资料页，右栏列出当前版本还缺的资料](docs/images/02-materials.png) | ![地区下拉框向下展开，中国大陆已勾选并显示在选择框内](docs/images/06-regions.png) |
+| 打开 **发布资料**，点右边的待补项，光标会跳到对应输入框。填对一项，清单就会更新。 | 只在中国大陆发布，点 **推荐选择中国大陆**。还要选其他地区，可以搜中文名或地区码。选中的地区直接显示在框里，再点一次就能取消。 |
+
+选中国大陆后，需要补一份材料说明你有权发布这个 App，所以待补总数可能不变。本机列出 15 个常用地区，实际发布范围以华为后台为准。**跟着演练操作时，试完地区先点「撤销暂存」**，下面的预览就只会出现两处文案修改。
+
+**填到一半想先关掉？** 等页头显示「已暂存」再离开。想留一份能找回的记录，点「预览修改」再「保存到本机」。以后可在「历史与恢复」里比较旧记录或导出备份。姓名、电话、邮箱在表单里直接可见，保存的资料和备份由当前 Windows 账户保护。[怎么找回草稿](docs/windows.md#保存和恢复)
+
+## 收到修改意见怎么办
+
+下面用一条模拟意见演示。原来的介绍只写了「好用的日常小帮手」，读完还是不知道这个 App 能做什么。
+
+| 先找到要改的那一项 | 保存前看一眼改了什么 |
+| --- | --- |
+| ![审核记录中的模拟意见和修改一句话介绍按钮](docs/images/01-review.png) | ![预览新旧两份文案，红色是旧值，绿色是新值](docs/images/03-preview.png) |
+| 在 **审核记录** 点 **修改一句话介绍**，直接开始写。这里改成「列好当天的待办，完成一件勾掉一件，随时查看还剩几件。」 | 顺手补上审核操作说明，再点 **预览修改**。红色是原文，绿色是改后的内容。确认版本和两处改动都对，再保存到本机。 |
+
+| 核对文案有没有改好 | 如果错的是程序 |
+| --- | --- |
+| ![本机复核显示第 2 份资料，仍缺 13 项，尚未提审](docs/images/04-local-check.png) | ![技术整改演练，展示清单计数的代码改动和四组计算结果](docs/images/05-repair.png) |
+| 回到 **审核记录**，点 **复核本机修改**。可以对照新旧介绍，看到第 2 份记录和剩余 13 项。换到 41 版，原文还在。 | 点 **查看技术整改演练**。勾掉一件，剩余数反而加一。点左侧步骤，能看到算错的原因、改了哪一行，以及同一组数字重算后的结果。这里只运行示例函数。 |
+
+## 参与开发
 
 [贡献指南](CONTRIBUTING.md) · [复验步骤](docs/verification.md) · [第三方代码与改动](workbench/THIRD_PARTY.md) · [依赖清单](workbench/DEPENDENCIES.md)
 
-鸿流采用 [Apache-2.0](LICENSE)。工作区和进度组件改编自 [Appkin](https://github.com/relithlab/appkin)，事件重连逻辑改编自 [HMHarness](https://github.com/swsgbl/hmharness)。[第三方许可与署名](workbench/ui/dist/licenses.txt)
+鸿流采用 [Apache-2.0](LICENSE)。工作区和进度组件改编自 [Appkin](https://github.com/relithlab/appkin)，事件重连逻辑改编自 [HMHarness](https://github.com/swsgbl/hmharness)。表单使用 [Element Plus](https://github.com/element-plus/element-plus) 和 [Vue](https://github.com/vuejs/core)。[第三方许可与署名](workbench/ui/dist/licenses.txt)

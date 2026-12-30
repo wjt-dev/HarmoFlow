@@ -42,7 +42,7 @@ def package(dry):
         if entries["workbench/ui/dist/" + name] != read("workbench/ui/" + name):
             raise ValueError("Rebuild the frontend before packaging")
     licenses = entries["workbench/ui/dist/licenses.txt"]
-    for token in (b"Appkin", b"HMHarness", b"react-dom", b"scheduler", b"lucide-react", b"MIT License"):
+    for token in (b"Appkin", b"HMHarness", b"react-dom", b"scheduler", b"lucide-react", b"element-plus 2.14.10", b"@vue/runtime-dom 3.5.48", b"MIT License"):
         if token not in licenses:
             raise ValueError("Incomplete third-party notices")
     example = json.loads(entries["workbench/example.json"])

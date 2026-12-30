@@ -110,6 +110,18 @@ def run(dry):
             require(code == 200 and page["correction"]["origin"] == "SIMULATED" and not page["jobs"]
                     and page["remote"] is None and page["info"] is None and not page["correction"]["canSubmit"],
                     "demo must have no official record")
+            editor = "/api/materials/contacts"
+            scope = dict(id=page["id"], serial=page["materials"]["serial"],
+                         buffer=page["materials"]["buffer"]["serial"])
+            code, contact = call(port, editor, scope, session)
+            require(code == 200 and contact["id"] == page["id"] and
+                    contact["values"] == {"reviewerPhone": "", "reviewerEmail": "", "reviewerName": ""},
+                    "unexpected contact scope")
+            require(call(port, editor, scope)[0] == 403, "editor requires a local session")
+            for key in ("serial", "buffer"):
+                stale = {**scope, key: scope[key] + 1}
+                require(call(port, editor, stale, session)[0] == 409, "stale editor accepted")
+            result["editor_scope"] = "current version and draft only"
             for action in ("design", "submit"):
                 body = dict(id=page["id"], expectedVersion=page["version"], requestKey=secrets.token_hex(16))
                 code, response = call(port, "/api/actions/" + action, body, session)
