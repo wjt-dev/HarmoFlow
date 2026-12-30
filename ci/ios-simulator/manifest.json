@@ -95,12 +95,12 @@
   "checksSha256": "69223c613c36dbfb12b3fca837864d68dba285053a9b822b827f7a9507f68ffe",
   "files": {
     "Sources/NativeApplication.swift": "f9c99e7442f5b7fc475205f51bde3badeb7e03ec4ed14b092e125d9164cb8e62",
-    "UITests/AcceptanceTests.swift": "c3d4dfa8071e01f73b165a667ae7abfd0a9345490c2a6d2582d285f28a034e03",
+    "UITests/AcceptanceTests.swift": "5494f7966866645f6a64151289ef054236e76037f535a2dce0fc3b49c94f4a64",
     "project.json": "577b99d85634c711bbda0f192684b91c179927e1592251f0c621a3e9fe9c3f23"
   },
   "kind": "SYNTHETIC_SIMULATOR_ONLY",
-  "runnerSha256": "04ee482e72a8a8a9cc9675d7980454588db052233adba7341bdd2934816d6e8c",
-  "sourceSha256": "654f41603e33e675417158ea9b7572df065e701f782a71deca973f7007b066d4",
+  "runnerSha256": "916b91a6efa3fa49a9d91969a29f456eb113b0cadac824dcce801390bdffee9d",
+  "sourceSha256": "8f03cdd68c161f49f1a2be540c45baf94c24097ef55006a0488bea67021fd09e",
   "spec": {
     "interface": "按钮 addPair 加两件，takePair 取两件，clear 清零。remaining 显示还差 N 件。",
     "name": "装箱计数",
@@ -119,5 +119,5 @@
     "xcode": "26.3"
   },
   "versionName": "1.0.0",
-  "workflowSha256": "56e901f58e36fa6a9f5ba8d06bcf0b3267500da967c9ace03c9ca48c6f14f395"
+  "workflowSha256": "657c911ebcc062fe2d4c4083d4d4b9bd3bf90033b6e4f8654b12a8fe8b89760f"
 }

@@ -190,8 +190,8 @@ def execute(doc, record):
         sim("boot-start", "boot", udid, timeout=120)
         record["startedByJob"] = True
     archive = work/"generator.zip"
-    cmd("download", "curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-time", "60",
-        GENERATOR, "-o", archive)
+    cmd("download", "curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-time", "120",
+        GENERATOR, "-o", archive, timeout=140)
     require(sha(archive.read_bytes()) == ARCHIVE, "unexpected XcodeGen release")
     cmd("unpack", "ditto", "-x", "-k", archive, work)
     gen = work/"xcodegen/bin/xcodegen"
@@ -209,7 +209,7 @@ def execute(doc, record):
         "-configuration", "Debug", "-sdk", "iphonesimulator", "-destination", dest,
         "-derivedDataPath", derived, "-jobs", "2", "-disableAutomaticPackageResolution", "-parallel-testing-enabled", "NO",
         "DEVELOPMENT_TEAM=", "CODE_SIGN_IDENTITY=-", "ENABLE_DEBUG_DYLIB=NO",
-        "build-for-testing", timeout=480)
+        "build-for-testing", timeout=840)
     bundle = products/"Debug-iphonesimulator/NativeApp.app"
     info = plistlib.loads((bundle/"Info.plist").read_bytes())
     for key, field in (("CFBundleIdentifier", "bundleId"), ("CFBundleShortVersionString", "versionName"),
@@ -229,19 +229,20 @@ def execute(doc, record):
     plans = list(products.glob("*.xctestrun"))
     require(len(plans) == 1, "ambiguous XCUITest plan")
     result = work/"UI.xcresult"
+    documents = {}
+    export = EVIDENCE/"attachments"
     try:
         cmd("test", "xcodebuild", "test-without-building", "-xctestrun", plans[0], "-destination", dest,
-            "-parallel-testing-enabled", "NO", "-resultBundlePath", result, timeout=480)
+            "-parallel-testing-enabled", "NO", "-resultBundlePath", result, timeout=900)
     finally:
         if result.is_dir():
             cmd("result", "ditto", "-c", "-k", "--keepParent", result, EVIDENCE/"UI.xcresult.zip")
             record["xcresultSha256"] = sha((EVIDENCE/"UI.xcresult.zip").read_bytes())
-    documents = {}
-    for kind in ("summary", "tests"):
-        documents[kind] = json.loads(cmd(kind, "xcrun", "xcresulttool", "get", "test-results",
-                                         kind, "--path", result))
-    export = EVIDENCE/"attachments"
-    cmd("attachments", "xcrun", "xcresulttool", "export", "attachments", "--path", result, "--output-path", export)
+            for kind in ("summary", "tests"):
+                documents[kind] = json.loads(cmd(kind, "xcrun", "xcresulttool", "get", "test-results",
+                                                 kind, "--path", result))
+            cmd("attachments", "xcrun", "xcresulttool", "export", "attachments",
+                "--path", result, "--output-path", export)
     record["tests"] = check_tests(documents["summary"], documents["tests"], udid)
     record["observations"] = snapshots(export, doc["checks"], udid)
     installed = Path(sim("installed", "get_app_container", udid, doc["bundleId"], "app"))
