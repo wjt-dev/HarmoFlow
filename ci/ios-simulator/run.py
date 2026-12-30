@@ -139,7 +139,15 @@ def execute(doc, record):
         args = list(map(str, argv))
         print("+", key, *args, flush=True)
         start = time.monotonic()
-        result = subprocess.run(args, cwd=work, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
+        try:
+            result = subprocess.run(args, cwd=work, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
+        except subprocess.TimeoutExpired as e:
+            (EVIDENCE/(key+".out")).write_bytes(e.stdout or b"")
+            (EVIDENCE/(key+".err")).write_bytes(e.stderr or b"")
+            record["commands"].append(dict(key=key, argv=args, exit=None, timedOut=True,
+                                           seconds=round(time.monotonic()-start, 2)))
+            print((e.stdout or b"").decode(errors="replace")[-1400:])
+            raise
         (EVIDENCE/(key+".out")).write_bytes(result.stdout)
         (EVIDENCE/(key+".err")).write_bytes(result.stderr)
         record["commands"].append(dict(key=key, argv=args, exit=result.returncode,
@@ -176,6 +184,11 @@ def execute(doc, record):
     record.update(udid=udid, runtime=runtime[0]["identifier"], runtimeBuild=runtime[0]["buildversion"],
                   device=phones[0]["name"])
     print("Simulator:", xcode, sdk, record["runtime"], udid)
+    # A clean hosted Mac can spend several minutes migrating the simulator data.
+    # Start this before compiling and still require an explicit, successful bootstatus.
+    if phones[0]["state"] == "Shutdown":
+        sim("boot-start", "boot", udid, timeout=120)
+        record["startedByJob"] = True
     archive = work/"generator.zip"
     cmd("download", "curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-time", "60",
         GENERATOR, "-o", archive)
@@ -194,7 +207,7 @@ def execute(doc, record):
     products = derived/"Build/Products"
     cmd("build", "xcodebuild", "-project", "NativeApp.xcodeproj", "-scheme", "NativeApp",
         "-configuration", "Debug", "-sdk", "iphonesimulator", "-destination", dest,
-        "-derivedDataPath", derived, "-disableAutomaticPackageResolution", "-parallel-testing-enabled", "NO",
+        "-derivedDataPath", derived, "-jobs", "2", "-disableAutomaticPackageResolution", "-parallel-testing-enabled", "NO",
         "DEVELOPMENT_TEAM=", "CODE_SIGN_IDENTITY=-", "ENABLE_DEBUG_DYLIB=NO",
         "build-for-testing", timeout=480)
     bundle = products/"Debug-iphonesimulator/NativeApp.app"
@@ -212,7 +225,7 @@ def execute(doc, record):
     record.update(appTreeSha256=hashed(file_map), executableSha256=file_map[exe], platform="iPhoneSimulator")
     cmd("product", "ditto", "-c", "-k", "--keepParent", bundle, EVIDENCE/"simulator-app.zip")
     record["appArchiveSha256"] = sha((EVIDENCE/"simulator-app.zip").read_bytes())
-    sim("boot", "bootstatus", udid, "-b", timeout=180)
+    sim("boot", "bootstatus", udid, "-b", timeout=720)
     plans = list(products.glob("*.xctestrun"))
     require(len(plans) == 1, "ambiguous XCUITest plan")
     result = work/"UI.xcresult"
@@ -268,6 +281,12 @@ def main():
         save(EVIDENCE/"run.json", record)
         print("HF_SIMULATOR_RECEIPT " + json.dumps({k:v for k,v in record.items() if k != "commands"},
                                                   separators=(",", ":")), flush=True)
+        if record.get("startedByJob"):
+            try:
+                clean = subprocess.run(["xcrun", "simctl", "shutdown", record["udid"]], timeout=45, capture_output=True)
+                save(EVIDENCE/"shutdown.json", {"udid":record["udid"], "exit":clean.returncode})
+            except (OSError, subprocess.TimeoutExpired):
+                save(EVIDENCE/"shutdown.json", {"udid":record["udid"], "exit":None})
 
 
 if __name__ == "__main__":

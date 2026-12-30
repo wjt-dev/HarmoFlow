@@ -99,7 +99,7 @@
     "project.json": "577b99d85634c711bbda0f192684b91c179927e1592251f0c621a3e9fe9c3f23"
   },
   "kind": "SYNTHETIC_SIMULATOR_ONLY",
-  "runnerSha256": "b6b2f39dcd4401b48384a3346f85fdd90349a49f34621816d7eb99480971526f",
+  "runnerSha256": "04ee482e72a8a8a9cc9675d7980454588db052233adba7341bdd2934816d6e8c",
   "sourceSha256": "654f41603e33e675417158ea9b7572df065e701f782a71deca973f7007b066d4",
   "spec": {
     "interface": "按钮 addPair 加两件，takePair 取两件，clear 清零。remaining 显示还差 N 件。",
@@ -119,5 +119,5 @@
     "xcode": "26.3"
   },
   "versionName": "1.0.0",
-  "workflowSha256": "29ac9672717a905bfb31ed2de0b5db2256d1c6b27cde0aec898656461246fd7b"
+  "workflowSha256": "56e901f58e36fa6a9f5ba8d06bcf0b3267500da967c9ace03c9ca48c6f14f395"
 }

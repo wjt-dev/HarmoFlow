@@ -15,7 +15,7 @@ jobs:
   simulator:
     if: github.repository == 'wjt-dev/HarmoFlow' && github.event.repository.private == false && github.ref == 'refs/heads/ci/ios-simulator'
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
