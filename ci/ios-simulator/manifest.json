@@ -1,0 +1,123 @@
+{
+  "buildNumber": "7.2",
+  "bundleId": "org.example.harmoflow.packcount",
+  "checks": {
+    "holdout": [
+      {
+        "id": "startEmpty",
+        "see": {
+          "remaining": "还差 12 件"
+        }
+      },
+      {
+        "id": "takeFromEmpty",
+        "see": {
+          "remaining": "还差 12 件"
+        },
+        "tap": "takePair"
+      },
+      {
+        "id": "fillExactly",
+        "see": {
+          "remaining": "还差 0 件"
+        },
+        "tap": "addPair",
+        "times": 6
+      },
+      {
+        "id": "addWhenFull",
+        "see": {
+          "remaining": "还差 0 件"
+        },
+        "tap": "addPair"
+      },
+      {
+        "id": "makeRoom",
+        "see": {
+          "remaining": "还差 2 件"
+        },
+        "tap": "takePair"
+      },
+      {
+        "id": "keepTen",
+        "relaunch": true,
+        "see": {
+          "remaining": "还差 2 件"
+        }
+      },
+      {
+        "id": "emptyAgain",
+        "see": {
+          "remaining": "还差 12 件"
+        },
+        "tap": "clear"
+      }
+    ],
+    "steps": [
+      {
+        "id": "empty",
+        "see": {
+          "remaining": "还差 12 件"
+        }
+      },
+      {
+        "id": "addFour",
+        "see": {
+          "remaining": "还差 8 件"
+        },
+        "tap": "addPair",
+        "times": 2
+      },
+      {
+        "id": "resume",
+        "relaunch": true,
+        "see": {
+          "remaining": "还差 8 件"
+        }
+      },
+      {
+        "id": "takeTwo",
+        "see": {
+          "remaining": "还差 10 件"
+        },
+        "tap": "takePair"
+      },
+      {
+        "id": "reset",
+        "see": {
+          "remaining": "还差 12 件"
+        },
+        "tap": "clear"
+      }
+    ],
+    "title": "装箱计数"
+  },
+  "checksSha256": "69223c613c36dbfb12b3fca837864d68dba285053a9b822b827f7a9507f68ffe",
+  "files": {
+    "Sources/NativeApplication.swift": "f9c99e7442f5b7fc475205f51bde3badeb7e03ec4ed14b092e125d9164cb8e62",
+    "UITests/AcceptanceTests.swift": "c3d4dfa8071e01f73b165a667ae7abfd0a9345490c2a6d2582d285f28a034e03",
+    "project.json": "577b99d85634c711bbda0f192684b91c179927e1592251f0c621a3e9fe9c3f23"
+  },
+  "kind": "SYNTHETIC_SIMULATOR_ONLY",
+  "runnerSha256": "af6b5f38c3ad59ed6d0e3c169273fb0056f941dbaa484ce2c2b646a557cee2f8",
+  "sourceSha256": "654f41603e33e675417158ea9b7572df065e701f782a71deca973f7007b066d4",
+  "spec": {
+    "interface": "按钮 addPair 加两件，takePair 取两件，clear 清零。remaining 显示还差 N 件。",
+    "name": "装箱计数",
+    "persistence": "local",
+    "request": "每箱装满 12 件。成对装入或取出，不能多装或取成负数。实时显示剩余件数，关掉应用再打开要保留进度，可一键清零。"
+  },
+  "specHash": "6b5a0d152664a95267fbc4d0c73aa0d07dc134577e7527790e457f8199e0adf0",
+  "specRevision": "spec-1",
+  "toolchain": {
+    "arch": "arm64",
+    "build": "17C529",
+    "device": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+    "runner": "macos-15",
+    "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-2",
+    "sdk": "26.2",
+    "xcode": "26.3"
+  },
+  "versionName": "1.0.0",
+  "workflowSha256": "1ec36e1be29658ad6311a6f31623f9e6e3c10308259c621400399f589a6233c6"
+}

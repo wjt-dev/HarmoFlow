@@ -1,0 +1,38 @@
+name: HarmoFlow iOS Simulator
+"on":
+  push:
+    branches: [ci/ios-simulator]
+    paths:
+      - .github/workflows/harmoflow-ios-simulator.yml
+      - ci/ios-simulator/**
+permissions:
+  contents: read
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  simulator:
+    if: github.repository == 'wjt-dev/HarmoFlow' && github.event.repository.private == false && github.ref == 'refs/heads/ci/ios-simulator'
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - name: Check out the exact synthetic project
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: Build, run XCTest and verify the installed simulator app
+        run: python3 -I -B ci/ios-simulator/run.py --run
+      - name: Keep simulator evidence, including any failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-simulator-${{ github.sha }}-${{ github.run_attempt }}
+          path: ios-evidence/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 4
