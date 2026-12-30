@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 EVIDENCE = ROOT / "ios-evidence"
 WORKFLOW = ".github/workflows/harmoflow-ios-simulator.yml"
-PIN = {"runner": "macos-15", "arch": "arm64", "xcode": "26.3", "build": "17C529",
+PIN = {"runner": "macos-26-intel", "arch": "x86_64", "xcode": "26.3", "build": "17C529",
        "sdk": "26.2", "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-2",
        "device": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"}
 GENERATOR = "https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip"
@@ -153,7 +153,7 @@ def execute(doc, record):
         return cmd(key, "xcrun", "simctl", *args, **kw)
 
     require(cmd("source", "git", "-C", ROOT, "rev-parse", "HEAD") == commit, "wrong source")
-    require(platform.machine() == PIN["arch"] and cmd("macos", "sw_vers", "-productVersion").startswith("15."),
+    require(platform.machine() == PIN["arch"] and cmd("macos", "sw_vers", "-productVersion").startswith("26."),
             "wrong macOS image")
     xcode = cmd("xcode", "xcodebuild", "-version")
     sdk = cmd("sdk", "xcrun", "--sdk", "iphonesimulator", "--show-sdk-version")
